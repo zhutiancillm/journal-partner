@@ -267,7 +267,7 @@ npm run dev
 # 生产构建
 npm run build
 
-# 部署到本地 Obsidian Vault（需在 deploy.sh 中配置 VAULT_PATH）
+# 构建并复制到项目内的独立测试库 dev-vault/
 npm run deploy
 ```
 

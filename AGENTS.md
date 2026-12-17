@@ -18,7 +18,7 @@ npm run dev
 # Production build (minified, no sourcemaps)
 npm run build
 
-# Deploy to local Obsidian vault (requires configured VAULT_PATH in deploy.sh)
+# Deploy to the isolated dev-vault directory inside this repository
 npm run deploy
 ```
 
@@ -89,7 +89,7 @@ When `circularCheckboxes` setting is enabled, the class `jp-circular-checkboxes`
 - **`package.json`** — Dependencies: obsidian, @codemirror/{state,view}, TypeScript, esbuild
 - **`tsconfig.json`** — TypeScript config (ES2018 target, JSX support)
 - **`esbuild.config.mjs`** — Build configuration
-- **`deploy.sh`** — Local development deploy script (hardcoded Obsidian vault path)
+- **`deploy.sh`** — Local deployment to the git-ignored dev-vault directory
 
 ## Settings & Defaults
 

@@ -5,7 +5,8 @@
 
 set -e  # Exit on error
 
-VAULT_PATH="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/xuan"
+cd "$(dirname "$0")"
+VAULT_PATH="$PWD/dev-vault"
 PLUGIN_DIR="$VAULT_PATH/.obsidian/plugins/journal-partner"
 
 echo "📦 Building Journal Partner..."
@@ -22,4 +23,4 @@ echo ""
 echo "✅ Build & Sync complete!"
 echo "📍 Installed to: $PLUGIN_DIR"
 echo ""
-echo "💡 Tip: Reload the plugin in Obsidian (⌘+P → Reload app without saving)"
+echo "在 Obsidian 中打开 dev-vault，首次使用时启用 Journal Partner。更新后重新加载插件即可。"
