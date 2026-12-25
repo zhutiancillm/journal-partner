@@ -1,9 +1,5 @@
 /**
- * Full-layout left rail (desktop only): a month calendar and the tag list.
- *
- * When the view is wide enough for three columns, the rail sits to the left of
- * the writing column and keeps the two filters permanently in reach: pick a
- * day, or pick a tag.
+ * Right panel filters (full desktop layout): a month calendar and a tag list.
  *
  * Pure DOM builders, like `side-panel.ts` — no view state, no IO. The view owns
  * the data and reacts to user intent through the handlers.
@@ -14,7 +10,7 @@ import type { Moment } from 'moment';
 
 import { heatmapWeekdayLabel, isChinese, monthLabel, t } from './i18n';
 
-/** View width at which the rail expands from icons to the full left column. */
+/** View width at which the right panel adds calendar and tag filters. */
 export const FULL_LAYOUT_MIN_WIDTH = 1120;
 
 /** Tags shown before the list is folded behind "show all". */
@@ -25,24 +21,12 @@ export type LayoutTier = 'compact' | 'wide' | 'full';
 /** How the desktop navigation is arranged; see `navOrientation` in the settings. */
 export type NavOrientation = 'horizontal' | 'vertical';
 
-/**
- * Whether the navigation moves into the left rail.
- *
- * The rail is a column of the multi-column tiers, so a vertical navigation
- * only exists once the view is wide enough for one; the single-column layout
- * always keeps the horizontal bar on top.
- */
+/** Single-column layouts always keep the horizontal bar on top. */
 export function usesVerticalNav(tier: LayoutTier, orientation: NavOrientation): boolean {
   return orientation === 'vertical' && tier !== 'compact';
 }
 
-/**
- * Whether the left rail is shown at all.
- *
- * It carries the navigation when that is vertical, and the calendar plus the
- * tag list once the rail is a real column — the latter whatever direction the
- * navigation takes.
- */
+/** Show the right panel header for vertical navigation or full-layout filters. */
 export function showsRail(tier: LayoutTier, orientation: NavOrientation): boolean {
   return usesVerticalNav(tier, orientation) || tier === 'full';
 }

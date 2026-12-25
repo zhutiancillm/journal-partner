@@ -1,10 +1,9 @@
 /**
- * Favorites board: the 收藏 page as a masonry of reading cards.
+ * Favorites board: masonry card layout for favorited journal entries.
  *
- * Modelled on the WeRead plugin's favorites page — a search box, a sort
- * toggle, counts, and one soft-tinted card per favorite whose colour stays
- * stable across searches and re-sorts. Removing a favorite offers a short
- * undo.
+ * Includes a search box, a sort toggle, counts, and one soft-tinted card per
+ * favorite whose color stays stable across searches and re-sorts. Removing a
+ * favorite offers a short undo window.
  *
  * The board owns only DOM and transient UI state (query, sort, page size).
  * The view supplies the cards (already reconciled against the notes) and
@@ -220,8 +219,6 @@ export class FavoritesBoard {
     const key = favoriteKey(favorite);
     const el = this.gridEl.createEl('article', { cls: 'jp-fav-card' });
     el.style.setProperty('--jp-fav-hue', String(favoriteHue(key)));
-    if (entry.type === 'task') el.addClass('is-task');
-    if (entry.completed) el.addClass('is-done');
 
     const date = this.handlers.toDate(favorite.date);
     const meta = el.createDiv({ cls: 'jp-fav-card-meta' });

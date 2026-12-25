@@ -195,8 +195,6 @@ export class ShareCardModal extends Modal {
         title: t('share.cardTitle'), subtitle: t('share.cardSubtitle'),
         weekday: weekdayShort(new Date(year, month - 1, day).getDay()),
         month: isChinese() ? `${year} 年 ${month} 月` : new Date(year, month - 1, day).toLocaleDateString('en', { month: 'long', year: 'numeric' }),
-        task: this.entry.type === 'task', completed: this.entry.completed,
-        taskLabel: t(this.entry.completed ? 'share.completedTask' : 'share.task'),
       };
       this.warning = missingMedia ? t('share.mediaWarning') : '';
       this.render();

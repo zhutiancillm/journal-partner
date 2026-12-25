@@ -132,32 +132,26 @@ export function renderYearHeatmap(
   grid.style.setProperty('--jp-heat-weeks', String(weeks));
 
   // Weekday labels on Monday, Wednesday and Friday rows.
-  for (const [row, label] of [[0, 1], [2, 3], [4, 5]] as const) {
-    const el = grid.createDiv({ cls: 'jp-stats-daylabel', text: heatmapWeekdayLabel(label) });
+  for (const row of [0, 2, 4]) {
+    const el = grid.createDiv({ cls: 'jp-stats-daylabel', text: heatmapWeekdayLabel(row) });
     el.style.gridRow = String(row + 2);
-  }
-
-  // A month label sits over the first week in which that month owns a day.
-  let lastMonth = -1;
-  for (let w = 0; w < weeks; w++) {
-    const dayIndex = Math.max(0, w * 7 - offset);
-    const month = first.clone().add(Math.min(dayIndex, days - 1), 'days').month();
-    if (month === lastMonth) continue;
-    lastMonth = month;
-    const el = grid.createDiv({ cls: 'jp-stats-monthlabel', text: monthLabel(month) });
-    el.style.gridColumn = String(w + 2);
   }
 
   let todayCell: HTMLElement | null = null;
   for (let i = 0; i < days; i++) {
     const date = first.clone().add(i, 'days');
     const slot = offset + i;
+    const column = String(Math.floor(slot / 7) + 2);
+    if (date.date() === 1) {
+      const month = grid.createDiv({ cls: 'jp-stats-monthlabel', text: monthLabel(date.month()) });
+      month.style.gridColumn = column;
+    }
     const key = date.format('YYYY-MM-DD');
     const day = dailyMap.get(key);
     const count = day?.entryCount ?? 0;
     const future = date.isAfter(today, 'day');
     const cell = grid.createDiv({ cls: `jp-stats-cell level-${getHeatmapLevel(count)}` });
-    cell.style.gridColumn = String(Math.floor(slot / 7) + 2);
+    cell.style.gridColumn = column;
     cell.style.gridRow = String((slot % 7) + 2);
     const label = formatDate(date);
     if (future) {

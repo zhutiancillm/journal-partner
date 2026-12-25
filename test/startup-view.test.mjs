@@ -57,10 +57,10 @@ const { outputFiles } = await build({
         ` };
         if (args.path === './mention-suggest') return { contents: 'export class MentionSuggest {}' };
         if (args.path === 'obsidian-daily-notes-interface') return { contents: `
-          export const appHasDailyNotesPluginLoaded = () => false;
+          export const appHasDailyNotesPluginLoaded = () => !!globalThis.__jpStartupViewTest.dailyNote;
           export const createDailyNote = () => {};
           export const getAllDailyNotes = () => ({});
-          export const getDailyNote = () => undefined;
+          export const getDailyNote = () => globalThis.__jpStartupViewTest.dailyNote;
         ` };
         return { contents: `
           const host = globalThis.__jpStartupViewTest;
@@ -248,4 +248,31 @@ test('the ribbon target setting picks the surface on desktop only', async () => 
   await mobile.plugin.openDefaultView();
   assert.equal(mobile.state.tabRequests, 0);
   assert.equal(mobile.state.editorRequests, 1);
+});
+
+test('loading an older vault drops TODO settings and keeps journal preferences', async () => {
+  const legacy = {
+    todoEnabled: true, todoStartHeading: '## Old', todoEndHeading: '## New',
+    todoShowCompleted: false, todoIncludeTimelineTasks: true,
+  };
+  const { plugin } = await setup({ saved: { ...legacy, desktopOpenTarget: 'home', targetHeading: 'Notes' } });
+  for (const key of Object.keys(legacy)) assert.equal(key in plugin.settings, false);
+  assert.equal(plugin.settings.desktopOpenTarget, 'home');
+  assert.equal(plugin.settings.targetHeading, 'Notes');
+});
+
+test('capture keeps literal prefixes and attachments in Journal and leaves Planning alone', async t => {
+  const { plugin } = await setup();
+  const original = '## Planning\n- [ ] Old plan\n\n## Journal\n- [x] 07:00 Old record\n';
+  host.dailyNote = { content: original };
+  t.after(() => { delete host.dailyNote; });
+  plugin.app.vault = { async process(file, update) { file.content = update(file.content); } };
+  assert.ok(await plugin.writeToTodayJournal('[ ] Example', '08:15', 'voice.m4a', ['![[sky.png]]']));
+  assert.ok(await plugin.writeToTodayJournal('[x] Example', '09:20'));
+  const expected = original + '- 08:15 [ ] Example ![[voice.m4a]] ![[sky.png]]\n- 09:20 [x] Example\n';
+  assert.equal(host.dailyNote.content, expected);
+
+  assert.ok(await plugin.writeHabitCheckIn({ label: 'Read', tag: 'books' }));
+  assert.ok(host.dailyNote.content.startsWith(expected));
+  assert.match(host.dailyNote.content.slice(expected.length), /^- \[x\] \d\d:\d\d #books Read\n$/);
 });

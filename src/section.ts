@@ -72,8 +72,8 @@ export interface JournalPartnerSettings {
   /** When a capture view opens/activates, focus the input automatically (and raise the on-screen keyboard on mobile). */
   autoFocusInput: boolean;
   /**
-   * When the view is at least 900px wide (desktop), pin a side panel with
-   * stats, favorites and a random note to the right of the timeline.
+   * When the desktop view is at least 800px wide, show a panel to the right
+   * of the timeline for navigation, filters, planning and snapshots.
    * Off keeps the single-column layout at any width.
    */
   wideLayoutEnabled: boolean;
@@ -81,7 +81,7 @@ export interface JournalPartnerSettings {
   desktopOpenTarget: 'sidebar' | 'home';
   /**
    * Desktop: how the navigation (capture / random / favorites / stats / search)
-   * is arranged. `vertical` stacks it in the left rail, which only exists in
+   * is arranged. `vertical` stacks it in the right panel, which only exists in
    * the multi-column tiers — the single-column layout always keeps the
    * horizontal bar on top.
    */
@@ -111,15 +111,6 @@ export interface JournalPartnerSettings {
   habitsEnabled: boolean;
   /** Fold the habit card away once every habit is checked in today. */
   habitAutoHideWhenDone: boolean;
-  /** Show today's planning tasks below the habit card. */
-  todoEnabled: boolean;
-  /** Full Markdown headings delimiting the planning task range. */
-  todoStartHeading: string;
-  todoEndHeading: string;
-  /** Show today's completed tasks in both the timeline and today's TODO. */
-  todoShowCompleted: boolean;
-  /** Merge today's Journal task entries into today's TODO without copying them. */
-  todoIncludeTimelineTasks: boolean;
   /** Habits pinned to the top of the capture timeline. Empty = the module is hidden. */
   habits: HabitConfig[];
   /**
@@ -176,11 +167,6 @@ export const DEFAULT_SETTINGS: JournalPartnerSettings = {
   // Empty by default: a plugin must not silently tag every user's entries.
   quoteTag: '',
   quoteTemplate: '“{quote}” —— {author}《{link}》 {date}',
-  todoEnabled: true,
-  todoStartHeading: '## Planning',
-  todoEndHeading: '## Journal',
-  todoShowCompleted: false,
-  todoIncludeTimelineTasks: false,
   // Habits are opt-in — with none configured the module stays hidden. Each
   // habit carries its own optional check-in tag.
   habitsEnabled: true,

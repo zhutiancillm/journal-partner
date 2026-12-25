@@ -32,7 +32,7 @@ const content = {
   date: '2026-11-19', timestamp: '08:42', weekday: '周四', month: '2026 年 11 月',
   tags: ['#生活碎片'], title: '分享此刻', subtitle: '记录生活，留住此刻',
 };
-const options = { template: 'paper', showDate: true, showTags: true, showAuthor: true, author: 'Hank' };
+const options = { template: 'paper', showDate: true, showTags: true, showAuthor: true, author: 'Alex' };
 
 test('wrap keeps CJK, paragraph breaks and English word boundaries', () => {
   const { context } = drawingCanvas();
@@ -58,7 +58,7 @@ for (const template of ['paper', 'calendar', 'night']) {
     assert.ok(canvas.height >= 960);
     const text = calls.filter(call => call.type === 'text').map(call => call.text).join('\n');
     assert.match(text, /银杏黄了/);
-    assert.match(text, /Hank/);
+    assert.match(text, /Alex/);
     assert.match(text, /2026\.11\.19/);
     assert.match(text, /#生活碎片/);
     assert.equal(canvas.style, undefined, 'renderer leaves responsive sizing to CSS');
@@ -67,7 +67,7 @@ for (const template of ['paper', 'calendar', 'night']) {
     const { canvas, calls } = drawingCanvas();
     renderShareCard(canvas, content, { ...options, template, showDate: false, showTags: false, showAuthor: false });
     const text = calls.filter(call => call.type === 'text').map(call => call.text).join('\n');
-    assert.doesNotMatch(text, /2026|08:42|#生活碎片|Hank|周四/);
+    assert.doesNotMatch(text, /2026|08:42|#生活碎片|Alex|周四/);
     assert.match(text, /银杏黄了/);
   });
 }
@@ -93,10 +93,10 @@ test('long content grows the image and excessive height fails before allocation'
   assert.equal(canvas.height, previousHeight, 'unsafe pixel allocation never occurs');
 });
 
-test('completed task gets a localized label and blank signatures do not create a byline', () => {
+test('blank signatures do not create a byline', () => {
   const { canvas, calls } = drawingCanvas();
-  renderShareCard(canvas, { ...content, task: true, completed: true, taskLabel: '已完成任务' }, { ...options, author: '   ' });
+  renderShareCard(canvas, content, { ...options, author: '   ' });
   const text = calls.filter(call => call.type === 'text').map(call => call.text).join('\n');
-  assert.match(text, /已完成任务/);
+  assert.match(text, /银杏黄了/);
   assert.doesNotMatch(text, /记录生活，留住此刻/);
 });

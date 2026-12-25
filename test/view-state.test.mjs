@@ -8,7 +8,7 @@ const { outputFiles } = await build({
 });
 const { parseViewState } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 
-const daily = { tab: 'capture', mode: 'daily', tag: null, date: null, filter: 'all' };
+const daily = { tab: 'capture', mode: 'daily', tag: null, date: null };
 
 test('a leaf opened without saved state has nothing to restore', () => {
   for (const raw of [undefined, null, 'tag', 42, {}, { file: 'x.md' }]) {
@@ -16,11 +16,11 @@ test('a leaf opened without saved state has nothing to restore', () => {
   }
 });
 
-test('tag, date and favorites modes round-trip', () => {
+test('restoring tag, date and favorites ignores obsolete entry type filters', () => {
   assert.deepEqual(parseViewState({ tab: 'capture', mode: 'tag', tag: 'log/reading', date: null, filter: 'task' }),
-    { ...daily, mode: 'tag', tag: 'log/reading', filter: 'task' });
+    { ...daily, mode: 'tag', tag: 'log/reading' });
   assert.deepEqual(parseViewState({ tab: 'capture', mode: 'date', tag: null, date: '2026-12-12', filter: 'memo' }),
-    { ...daily, mode: 'date', date: '2026-12-12', filter: 'memo' });
+    { ...daily, mode: 'date', date: '2026-12-12' });
   assert.deepEqual(parseViewState({ tab: 'stats', mode: 'favorites', filter: 'all' }),
     { ...daily, tab: 'stats', mode: 'favorites' });
 });

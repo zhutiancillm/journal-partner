@@ -14,7 +14,6 @@ export interface CaptureViewState {
   tag: string | null;
   /** `YYYY-MM-DD`; only meaningful in `date` mode. */
   date: string | null;
-  filter: 'all' | 'task' | 'memo';
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -24,7 +23,7 @@ export function parseViewState(raw: unknown): CaptureViewState | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const state = raw as Record<string, unknown>;
   // A leaf created without state (first open) carries none of our keys.
-  if (!('tab' in state) && !('mode' in state) && !('filter' in state)) return null;
+  if (!('tab' in state) && !('mode' in state)) return null;
 
   const tag = typeof state.tag === 'string' ? state.tag.trim().replace(/^#/, '') : '';
   const date = typeof state.date === 'string' && DATE_RE.test(state.date) ? state.date : '';
@@ -38,6 +37,5 @@ export function parseViewState(raw: unknown): CaptureViewState | null {
     mode,
     tag: mode === 'tag' ? tag : null,
     date: mode === 'date' ? date : null,
-    filter: state.filter === 'task' || state.filter === 'memo' ? state.filter : 'all',
   };
 }

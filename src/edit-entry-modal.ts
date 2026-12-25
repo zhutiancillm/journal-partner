@@ -123,7 +123,6 @@ export class EditEntryModal extends Modal {
     tool('bold', t('edit.bold'), '**', '**');
     tool('italic', t('edit.italic'), '*', '*');
     tool('list', t('edit.list'), '\n- ');
-    tool('list-todo', t('edit.task'), '\n- [ ] ');
     tool('quote', t('edit.quote'), '\n> ');
     tool('link', t('edit.link'), '[', '](https://)');
     tool('image', t('edit.image'), '![[', ']]');

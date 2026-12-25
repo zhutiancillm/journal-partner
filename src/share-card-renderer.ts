@@ -20,9 +20,6 @@ export interface ShareCardContent {
 	subtitle: string;
 	weekday: string;
 	month: string;
-	task?: boolean;
-	completed?: boolean;
-	taskLabel?: string;
 }
 
 const WIDTH = 390;
@@ -160,24 +157,6 @@ export function renderShareCard(canvas: HTMLCanvasElement, content: ShareCardCon
 	} else if (!calendar) {
 		text('“', PADDING - 2, y, INNER_WIDTH, `60px ${SERIF}`, accent, 55);
 		y += 56;
-	}
-
-	if (content.task) {
-		const top = y + 2;
-		draws.push((target) => {
-			target.strokeStyle = accent;
-			target.lineWidth = 1.5;
-			target.strokeRect(PADDING + 1, top, 15, 15);
-			if (content.completed) {
-				target.beginPath();
-				target.moveTo(PADDING + 4, top + 7);
-				target.lineTo(PADDING + 7, top + 11);
-				target.lineTo(PADDING + 13, top + 4);
-				target.stroke();
-			}
-		});
-		text(content.taskLabel || (content.completed ? 'Completed task' : 'Task'), PADDING + 26, y, INNER_WIDTH - 26, `12px ${SANS}`, muted, 21);
-		y += 35;
 	}
 
 	const bodyFont = `${night ? 23 : 21}px ${SERIF}`;

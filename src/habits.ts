@@ -7,15 +7,11 @@
  *
  *     - [x] 07:12 #log/habit 早起
  *
- * That makes the timeline the single source of truth — ticking the box in the
- * editor, in the timeline, or from the pinned module below all agree, and
- * nothing drifts out of sync. `habits.ts` therefore holds only pure helpers
- * (matching, payload building, frontmatter values); the I/O lives in
- * `capture-view.ts`.
+ * The editor and the pinned habit card share this same record.
  */
 
 import type { HabitConfig, JournalEntry } from './section';
-import { extractTags, normalizeTag } from './section';
+import { buildTaskLine, normalizeTag } from './section';
 
 /**
  * Icons offered in the settings dropdown. A curated list (rather than a free
@@ -108,17 +104,10 @@ export function isHabitDone(entries: JournalEntry[], habit: HabitConfig): boolea
   return findHabitEntry(entries, habit)?.completed === true;
 }
 
-/**
- * The payload handed to `writeToTodayJournal` for a fresh check-in. The leading
- * `[x]` is what makes `writeToTodayJournal` build a **task** line, and the tag
- * (each habit carries its own, and it may be empty) goes after the checkbox so
- * that detection still sees the marker first.
- */
-export function habitTaskPayload(habit: HabitConfig, completed: boolean): string {
-  const box = completed ? '[x]' : '[ ]';
-  const tag = normalizeTag(habit.tag ?? '');
-  const parts = [box, tag, habit.label.trim()].filter(p => p.length > 0);
-  return parts.join(' ');
+/** Only an explicit check-in creates a native checkbox in the daily note. */
+export function buildHabitLine(habit: HabitConfig, timestamp: string): string {
+  const text = [normalizeTag(habit.tag ?? ''), habit.label.trim()].filter(Boolean).join(' ');
+  return buildTaskLine(text, timestamp, true);
 }
 
 /** Progress for the module header, e.g. `2/5`. */
@@ -148,9 +137,4 @@ export function resolveHabitCardVisibility(
 /** Sanity check used by the settings tab: a valid label is required. */
 export function isHabitUsable(habit: HabitConfig): boolean {
   return habit.label.trim().length > 0;
-}
-
-/** Tags present in a habit check-in — kept for callers that need to inspect. */
-export function habitTags(text: string): string[] {
-  return extractTags(text);
 }

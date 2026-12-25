@@ -1,17 +1,18 @@
 /**
- * Quick-capture sidebar view.
+ * Journal capture workspace view (sidebar and main-area tab).
  *
- * Layout:
- *   1. Toolbar — refresh + sort toggle
- *   2. Input card — multi-line textarea + NOTE submit button (always
- *      writes to today)
- *   3. Timeline — continuous-scroll stream of days. Today is rendered at
- *      the top; scrolling near the bottom auto-loads earlier non-empty
- *      days. Each day is a sub-section: date header node + its entries.
+ * Combines:
+ *   - Navigation bar (Capture / Random review / Favorites / Stats) plus
+ *     toolbar controls for search, tag filtering, and habit visibility
+ *   - Live-preview composer with tag chips, image paste/upload, audio
+ *     recording + optional speech-to-text, and random WeRead quote insertion
+ *   - Infinite-scroll daily timeline with date-based color accents, bubble or
+ *     minimal-card themes, inline editing, image lightbox, and share cards
+ *   - Desktop wide-screen right panel (habits, recent heatmap, random note,
+ *     plus month calendar and tag list at full width)
  *
- * Reads daily notes (via obsidian-daily-notes-interface) and renders the
- * `## Journal` section of each day. Submitting writes `- HH:MM text` to
- * today's file, creating the file or heading if needed.
+ * Reads daily notes via `obsidian-daily-notes-interface` and writes entries
+ * to today's configured Journal heading, creating the note or heading if needed.
  */
 
 import {
@@ -39,9 +40,8 @@ import {
 } from 'obsidian-daily-notes-interface';
 import type { EditorView } from '@codemirror/view';
 
+import { timelineDayHue } from './timeline-color';
 import { CaptureInput, createCaptureInput } from './capture-input';
-import { TodayTodos } from './today-todos';
-import { parseDailyTodos, setDailyTodoCompleted } from './todos';
 import { EditEntryModal } from './edit-entry-modal';
 import { ShareCardModal } from './share-card-modal';
 import { hookUpTagFilters } from './tag-filter-links';
@@ -114,7 +114,6 @@ import {
 import {
   findHabitEntry,
   habitProgress,
-  habitTaskPayload,
   isHabitDone,
   isHabitUsable,
   resolveHabitCardVisibility,
@@ -250,7 +249,6 @@ export class JournalCaptureView extends ItemView {
   /** Toolbar chip naming the active tag / day filter; click to clear it. */
   private filterChipEl: HTMLButtonElement | null = null;
   private filterChipLabelEl: HTMLElement | null = null;
-  private filterBtn: HTMLButtonElement | null = null;
 
   /** True once `onOpen` has built the DOM; state restores wait for it. */
   private opened = false;
@@ -280,17 +278,11 @@ export class JournalCaptureView extends ItemView {
   /** Detaches the one-shot listeners that cancel pending auto-focus retries. */
   private autoFocusCancel: (() => void) | null = null;
 
-  /** Today's planning tasks, below the habit card. */
-  private todayTodos: TodayTodos | null = null;
-
-  // Toolbar quick toggles for the two planning cards (view-local, not settings).
   private habitToggleBtn: HTMLButtonElement | null = null;
-  private todoToggleBtn: HTMLButtonElement | null = null;
   /** null = follow the auto-hide setting; a boolean is an explicit click. */
   private habitVisibility: boolean | null = null;
   /** What the habit icon currently reflects — the card's real visibility. */
   private habitCardVisible = false;
-  private todoVisibility = true;
 
   // Habit check-in module
   private habitBarEl!: HTMLElement;
@@ -317,9 +309,9 @@ export class JournalCaptureView extends ItemView {
   // ── Wide-layout side panel (desktop, view width ≥ WIDE_LAYOUT_MIN_WIDTH) ──
   /** Root currently in a multi-column layout (`layoutTier` is not compact). */
   private isWideLayout = false;
-  /** compact: one column. wide: icon rail + writing + cards. full: rail expands. */
+  /** Compact uses one column. Wide and full share a two-column grid. */
   private layoutTier: LayoutTier = 'compact';
-  /** Left rail: navigation, plus the calendar and tag list in the full tier. */
+  /** Right panel header: optional vertical navigation and full-layout filters. */
   private railEl: HTMLElement | null = null;
   private railCalEl: HTMLElement | null = null;
   private railTagsEl: HTMLElement | null = null;
@@ -334,8 +326,7 @@ export class JournalCaptureView extends ItemView {
   private layoutRaf: number | null = null;
   private sidePanelEl: HTMLElement | null = null;
   private sidePanelCardsEl: HTMLElement | null = null;
-  private planningHomeEl!: HTMLElement;
-  private planningEl!: HTMLElement;
+  private habitHomeEl!: HTMLElement;
   /** Debounce for repainting the panel after vault mutations. */
   private sidePanelTimer: number | null = null;
   /** The random note currently pinned in the panel; only re-roll replaces it. */
@@ -351,26 +342,16 @@ export class JournalCaptureView extends ItemView {
 
   // Cached state
   private days: DaySection[] = [];
-  /** Day immediately older than the oldest loaded day; next `loadMore` starts here. */
-  private nextProbeDate: moment.Moment = moment().startOf('day').subtract(1, 'day');
-  /** True once we've scanned far enough back that nothing earlier exists. */
+  /** Each rebuild gets a fresh queue so stale reads cannot append to a new timeline. */
+  private historyQueue: { date: moment.Moment; file: TFile }[] = [];
+  private historyCursor = 0;
   private exhausted = false;
   private loadingMore = false;
-  /** Max calendar days we'll probe in a single loadMore call. */
-  private readonly probeWindow = 30;
-  /** Hard floor: refuse to scan further back than this many days from today. */
-  private readonly maxLookbackDays = 365;
   private rerenderTimer: number | null = null;
   private intersectionObs: IntersectionObserver | null = null;
 
-  // Task toggle tracking - to prevent re-render when we modify the file ourselves
-  private taskModifyingFiles: Set<string> = new Set();
-
-  /** Timeline entry filter: show all, only tasks, or only memos. */
-  private entryFilter: 'all' | 'task' | 'memo' = 'all';
   /** Active tag filter: only entries carrying this tag (no # prefix) are shown. Null = no tag filter. */
   private activeTagFilter: string | null = null;
-  private timelineToolbarEl!: HTMLElement;
   /** Toolbar button that opens the tag-filter menu. */
   private tagFilterBtn!: HTMLButtonElement;
   /**
@@ -386,8 +367,6 @@ export class JournalCaptureView extends ItemView {
     const n = this.plugin.settings.maxDiaryTags ?? 15;
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : Infinity;
   }
-  /** Floating "back to top" button, revealed once the stream is scrolled down. */
-  private scrollTopBtnEl: HTMLElement | null = null;
 
   /**
    * Called by the plugin's URL handler when `cmd=record` is received.
@@ -429,6 +408,58 @@ export class JournalCaptureView extends ItemView {
     return 'feather';
   }
 
+  onPaneMenu(menu: Menu, source: string): void {
+    super.onPaneMenu(menu, source);
+    if (source !== 'more-options') return;
+
+    menu.addItem(item =>
+      item
+        .setTitle(t('menu.openTodayNote'))
+        .setIcon('calendar')
+        .onClick(() => { void this.openDailyNoteByDate(moment()); }),
+    );
+    menu.addItem(item =>
+      item
+        .setTitle(t('menu.refreshView'))
+        .setIcon('refresh-cw')
+        .onClick(() => {
+          if (this.currentTab === 'stats') {
+            void this.loadAllStats();
+          } else {
+            void this.fullRebuild();
+          }
+        }),
+    );
+    menu.addItem(item =>
+      item
+        .setTitle(t('menu.openSettings'))
+        .setIcon('settings')
+        .onClick(() => this.openPluginSettings()),
+    );
+
+    if (Platform.isMobile && this.leaf.getRoot() === this.app.workspace.rootSplit) {
+      menu.addSeparator();
+      menu.addItem(item =>
+        item
+          .setTitle(t('menu.closeTab'))
+          .setIcon('x')
+          .onClick(() => this.leaf.detach()),
+      );
+    }
+  }
+
+  private openPluginSettings(): void {
+    type AppWithSetting = typeof this.app & {
+      setting?: {
+        open?: () => void;
+        openTabById?: (id: string) => void;
+      };
+    };
+    const setting = (this.app as AppWithSetting).setting;
+    setting?.open?.();
+    setting?.openTabById?.(this.plugin.manifest.id);
+  }
+
   applyTimelineTheme(): void {
     this.contentEl.toggleClass('jp-timeline-theme-card', this.plugin.settings.timelineTheme === 'card');
   }
@@ -437,16 +468,10 @@ export class JournalCaptureView extends ItemView {
     const root = this.containerEl.children[1];
     root.empty();
     root.addClass('jp-capture-root');
+    this.plugin.applyCSSVariables(root.ownerDocument);
     this.applyTimelineTheme();
 
-    // Navigation: a horizontal bar on mobile; on desktop it moves into the
-    // left rail only when the direction setting is vertical and the view is
-    // wide enough to have one (see syncNavigation).
     this.buildTabBar(root as HTMLElement);
-    this.railEl = (root as HTMLElement).createDiv({ cls: 'jp-rail' });
-    this.railCalEl = this.railEl.createDiv({ cls: 'jp-rail-section' });
-    this.railTagsEl = this.railEl.createDiv({ cls: 'jp-rail-section' });
-    this.railEl.hide();
 
     // Capture pane (default visible)
     this.capturePaneEl = (root as HTMLElement).createDiv({ cls: 'jp-pane jp-pane-capture' });
@@ -461,20 +486,8 @@ export class JournalCaptureView extends ItemView {
     this.composer.load();
     this.buildTimelineToolbar(stickyHeader);
     this.buildInlineSearchBar(stickyHeader);
-    // Move the live planning widgets between compact timeline and desktop
-    // workspace. Their instances and event handlers survive every resize.
-    this.planningHomeEl = this.capturePaneEl.createDiv({ cls: 'jp-planning-home' });
-    this.planningEl = this.planningHomeEl.createDiv({ cls: 'jp-planning-widgets' });
-    this.buildHabitBar(this.planningEl);
-    this.todayTodos = this.addChild(new TodayTodos(this.app, this.planningEl, () => this.plugin.settings, () => {
-      if (this.timelineMode === 'daily') {
-        const today = this.days.find(day => day.date.isSame(moment(), 'day'));
-        if (today) void this.refreshDay(today);
-      }
-      this.scheduleHabitRefresh();
-    }));
-    // Keep the toolbar's choice if this view is rebuilt in place.
-    this.todayTodos.setCardVisible(this.todoVisibility);
+    this.habitHomeEl = this.capturePaneEl.createDiv({ cls: 'jp-habit-home' });
+    this.buildHabitBar(this.habitHomeEl);
     this.buildTimeline(this.capturePaneEl);
 
     // Stats pane (hidden initially; built lazily on first switch)
@@ -484,8 +497,10 @@ export class JournalCaptureView extends ItemView {
     // Wide-layout side panel — created up front (so the grid can place it)
     // but hidden until the view is actually wide enough.
     this.sidePanelEl = createSidePanel(root as HTMLElement);
-    // Only this snapshot container is repainted; navigation and editable
-    // planning cards must never be emptied by a stats refresh.
+    this.railEl = this.sidePanelEl.createDiv({ cls: 'jp-rail' });
+    this.railCalEl = this.railEl.createDiv({ cls: 'jp-rail-section jp-side-card' });
+    this.railTagsEl = this.railEl.createDiv({ cls: 'jp-rail-section jp-side-card' });
+    // Stats refreshes only repaint snapshots, leaving navigation and habits intact.
     this.sidePanelCardsEl = this.sidePanelEl.createDiv({ cls: 'jp-side-snapshots' });
     this.sidePanelEl.hide();
 
@@ -587,7 +602,7 @@ export class JournalCaptureView extends ItemView {
     // Escape while in search/review mode returns to the daily timeline.
     this.registerDomEvent(root as HTMLElement, 'keydown', (evt: KeyboardEvent) => {
       if (evt.key !== 'Escape' || this.timelineMode === 'daily') return;
-      const activeEl = document.activeElement;
+      const activeEl = root.ownerDocument.activeElement;
       if (activeEl === this.inlineSearchInputEl && this.inlineSearchInputEl.value.length > 0) {
         return;
       }
@@ -612,8 +627,6 @@ export class JournalCaptureView extends ItemView {
     this.randomScope = null;
     if (this.composer) this.removeChild(this.composer);
     this.composer = undefined;
-    if (this.todayTodos) this.removeChild(this.todayTodos);
-    this.todayTodos = null;
     if (this.rerenderTimer !== null) {
       window.clearTimeout(this.rerenderTimer);
       this.rerenderTimer = null;
@@ -802,7 +815,6 @@ export class JournalCaptureView extends ItemView {
       const day = moment().format('YYYY-MM-DD');
       if (day !== calendarDay) {
         calendarDay = day;
-        this.applyEntryFilter();
         if (this.isWideLayout) this.paintSidePanel(false);
         this.paintRail();
       }
@@ -833,7 +845,7 @@ export class JournalCaptureView extends ItemView {
     const tier = this.resolveTier();
     const wide = tier !== 'compact';
     this.syncNavigation(root, tier);
-    // Bound the navigation's own scroller to this leaf, including short split
+    // Bound the right panel's scroller to this leaf, including short split
     // panes and popouts; the timeline's grid row may be much taller.
     if (root.clientHeight > 0) root.style.setProperty('--jp-workspace-height', `${root.clientHeight}px`);
     if (wide !== this.isWideLayout) {
@@ -844,9 +856,9 @@ export class JournalCaptureView extends ItemView {
       this.captureTabBtn.setAttr('aria-label', journalLabel);
       this.captureTabBtn.title = journalLabel;
       if (wide) {
-        // Planning leads the right column.
+        // Keep the habit card between the filters and snapshots.
         if (this.sidePanelEl && this.sidePanelCardsEl) {
-          this.sidePanelEl.insertBefore(this.planningEl, this.sidePanelCardsEl);
+          this.sidePanelEl.insertBefore(this.habitBarEl, this.sidePanelCardsEl);
         }
         this.sidePanelEl?.show();
         // Cold start means reading every daily note. Give the input card its
@@ -854,7 +866,7 @@ export class JournalCaptureView extends ItemView {
         if (this.allTimeStats === null) this.scheduleSidePanelRefresh();
         else void this.refreshSidePanel();
       } else {
-        this.planningHomeEl.appendChild(this.planningEl);
+        this.habitHomeEl.appendChild(this.habitBarEl);
         this.sidePanelEl?.hide();
       }
       this.updateTabBtnStates();
@@ -867,13 +879,7 @@ export class JournalCaptureView extends ItemView {
     this.syncStatsExpanded();
   }
 
-  /**
-   * Put the navigation where the layout and the setting say it belongs: in
-   * the left rail when the user asked for a vertical one and the view is wide
-   * enough to have a rail, on top of the columns otherwise. The rail itself
-   * stays for the calendar and the tag list once it is a real column, whatever
-   * direction the navigation takes.
-   */
+  /** Vertical navigation sits above the right panel filters. Horizontal navigation spans both columns. */
   private syncNavigation(root: HTMLElement, tier: LayoutTier): void {
     if (!this.railEl) return;
     const orientation = this.plugin.settings.navOrientation;
@@ -888,7 +894,6 @@ export class JournalCaptureView extends ItemView {
 
     if (rail) this.railEl.show();
     else this.railEl.hide();
-    root.toggleClass('jp-has-rail', rail);
     root.toggleClass('jp-nav-vertical', vertical);
     root.toggleClass('jp-nav-horizontal', !vertical);
   }
@@ -907,7 +912,7 @@ export class JournalCaptureView extends ItemView {
     );
   }
 
-  // ── Left rail (calendar · tags) ─────────────────────────────────────────
+  // ── Right panel filters (calendar · tags) ─────────────────────────────────────────
 
   /** Repaint the calendar and tag list from cached data — zero IO. */
   private paintRail(): void {
@@ -1010,7 +1015,6 @@ export class JournalCaptureView extends ItemView {
     this.renderDayContent(day, entries);
     this.timelineEl.appendChild(day.el);
     this.days = [day];
-    this.applyEntryFilter();
   }
 
   /** Reflect the active tag / day filter in the toolbar chip and the rail. */
@@ -1044,7 +1048,6 @@ export class JournalCaptureView extends ItemView {
       mode: mode === 'tag' || mode === 'date' || mode === 'favorites' ? mode : 'daily',
       tag: mode === 'tag' ? this.activeTagFilter : null,
       date: mode === 'date' && this.activeDate ? this.activeDate.format('YYYY-MM-DD') : null,
-      filter: this.entryFilter,
     };
   }
 
@@ -1070,11 +1073,6 @@ export class JournalCaptureView extends ItemView {
     if (!next) return;
     const now = this.currentViewState();
 
-    if (next.filter !== now.filter) {
-      this.entryFilter = next.filter;
-      if (this.filterBtn) this.updateFilterBtn(this.filterBtn);
-      this.applyEntryFilter();
-    }
     if (next.tab === 'stats') {
       this.switchTab('stats');
     } else if (next.mode === 'tag' && next.tag) {
@@ -1364,34 +1362,50 @@ export class JournalCaptureView extends ItemView {
     return favs.some(f => f.filePath === filePath && f.lineIndex === lineIndex);
   }
 
-  /** Shared actions for timeline, search, favorites and review entries. */
+  /** Mobile shows a status heart on the menu button. Desktop has a direct toggle. */
   private addEntryActions(head: HTMLElement, day: DaySection, entry: JournalEntry): void {
     const actions = head.createDiv({ cls: 'jp-entry-actions' });
-    const isFav = this.isFavorite(day.filePath, entry.lineIndex);
-    const fav = actions.createEl('button', {
-      cls: 'jp-entry-action jp-fav-icon' + (isFav ? ' is-active' : ''),
-      attr: { type: 'button', 'aria-pressed': String(isFav) },
+    const favorite = Platform.isMobile ? null : actions.createEl('button', {
+      cls: 'jp-entry-action jp-fav-icon',
+      attr: { type: 'button' },
     });
-    fav.setAttr('aria-label', isFav ? t('favorites.remove') : t('favorites.add'));
-    fav.setAttr('title', isFav ? t('favorites.remove') : t('favorites.add'));
-    fav.dataset.jpFavPath = day.filePath ?? '';
-    fav.dataset.jpFavLine = String(entry.lineIndex);
-    setIcon(fav, 'heart');
-    fav.addEventListener('click', (evt: MouseEvent) => {
-      evt.stopPropagation();
-      void this.toggleFavorite(day, entry, fav);
-    });
-    for (const action of this.entryActions(day, entry)) {
-      const button = actions.createEl('button', {
-        cls: 'jp-entry-action',
-        attr: { type: 'button', 'aria-label': action.label, title: action.label },
-      });
-      setIcon(button, action.icon);
-      button.addEventListener('click', evt => {
+    if (favorite) {
+      setIcon(favorite, 'heart');
+      favorite.addEventListener('click', evt => {
         evt.stopPropagation();
-        action.run();
+        void this.toggleFavorite(day, entry);
       });
     }
+
+    const label = t('common.moreActions');
+    const more = actions.createEl('button', {
+      cls: 'jp-entry-action jp-entry-more',
+      attr: { type: 'button', 'aria-haspopup': 'menu', 'aria-label': label, title: label },
+    });
+    setIcon(more, 'more-horizontal');
+    if (Platform.isMobile) {
+      setIcon(more.createSpan({ cls: 'jp-entry-saved', attr: { 'aria-hidden': 'true' } }), 'heart');
+    }
+    more.addEventListener('click', evt => {
+      evt.stopPropagation();
+      this.openEntryMenu(evt, day, entry, more);
+    });
+
+    const control = favorite ?? more;
+    control.dataset.jpFavPath = day.filePath ?? '';
+    control.dataset.jpFavLine = String(entry.lineIndex);
+    this.updateFavoriteControl(control, this.isFavorite(day.filePath, entry.lineIndex));
+  }
+
+  private updateFavoriteControl(control: HTMLElement, saved: boolean): void {
+    const isMenu = control.hasClass('jp-entry-more');
+    const label = isMenu
+      ? (saved ? t('favorites.savedActions') : t('common.moreActions'))
+      : (saved ? t('favorites.remove') : t('favorites.add'));
+    control.toggleClass(isMenu ? 'has-favorite' : 'is-active', saved);
+    control.setAttr('aria-label', label);
+    control.setAttr('title', label);
+    if (!isMenu) control.setAttr('aria-pressed', String(saved));
   }
 
   private shareEntry(day: DaySection, entry: JournalEntry): void {
@@ -1411,10 +1425,9 @@ export class JournalCaptureView extends ItemView {
   private async toggleFavorite(
     day: DaySection,
     entry: JournalEntry,
-    heartEl?: HTMLElement,
   ): Promise<void> {
     try {
-      await this.doToggleFavorite(day, entry, heartEl);
+      await this.doToggleFavorite(day, entry);
     } catch (err) {
       console.error('[Journal Partner] toggle favorite failed', err);
       new Notice(`Favorite failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -1424,7 +1437,6 @@ export class JournalCaptureView extends ItemView {
   private async doToggleFavorite(
     day: DaySection,
     entry: JournalEntry,
-    heartEl?: HTMLElement,
   ): Promise<void> {
     if (!day.filePath) {
       new Notice(t('favorites.toggleFailed'));
@@ -1448,11 +1460,6 @@ export class JournalCaptureView extends ItemView {
     }
     await this.plugin.saveSettings();
 
-    if (heartEl) {
-      heartEl.toggleClass('is-active', this.isFavorite(day.filePath, entry.lineIndex));
-      heartEl.setAttr('aria-label',
-        this.isFavorite(day.filePath, entry.lineIndex) ? t('favorites.remove') : t('favorites.add'));
-    }
     // Keep this and every other open capture view in sync.
     this.syncFavoritesAcrossViews();
   }
@@ -1464,15 +1471,11 @@ export class JournalCaptureView extends ItemView {
    */
   public refreshFavoriteHearts(reloadBoard = false): void {
     if (reloadBoard && this.timelineMode === 'favorites') void this.loadFavorites();
-    this.containerEl.querySelectorAll<HTMLElement>('.jp-fav-icon').forEach(heart => {
-      const path = heart.dataset.jpFavPath;
-      const line = heart.dataset.jpFavLine;
+    this.containerEl.querySelectorAll<HTMLElement>('.jp-entry-action[data-jp-fav-line]').forEach(control => {
+      const path = control.dataset.jpFavPath;
+      const line = control.dataset.jpFavLine;
       if (path === undefined || line === undefined) return;
-      const isFav = this.isFavorite(path, Number(line));
-      heart.toggleClass('is-active', isFav);
-      heart.setAttr('aria-label', isFav ? t('favorites.remove') : t('favorites.add'));
-      heart.setAttr('title', isFav ? t('favorites.remove') : t('favorites.add'));
-      heart.setAttr('aria-pressed', String(isFav));
+      this.updateFavoriteControl(control, this.isFavorite(path, Number(line)));
     });
     if (this.isWideLayout) this.paintSidePanel(false);
   }
@@ -1503,7 +1506,7 @@ export class JournalCaptureView extends ItemView {
     this.renderTopLevelMessage(t('timeline.searching'));
 
     // Build the sorted file queue (newest → oldest) once, then scan lazily
-    this.buildFilteredScanQueue();
+    this.searchFileQueue = this.sortedDailyNotes(getAllDailyNotes()).map(note => note.file);
 
     if (this.searchVersion !== version) return;
 
@@ -1564,7 +1567,7 @@ export class JournalCaptureView extends ItemView {
             filePath: file.path,
           };
           day.scope.load();
-          this.renderSearchDayContent(day, matched, query);
+          this.renderDayContent(day, matched, query);
           this.timelineEl.appendChild(day.el);
           this.days.push(day);
           found++;
@@ -1588,9 +1591,6 @@ export class JournalCaptureView extends ItemView {
           this.markEndOfTimeline();
         }
       }
-      // Re-apply the active filter to newly-appended rows (for the tag mode
-      // this is a no-op since rows were already matched by tag).
-      this.applyEntryFilter();
     } finally {
       if (this.searchVersion === version && this.timelineMode === mode) this.loadingMore = false;
     }
@@ -1613,52 +1613,6 @@ export class JournalCaptureView extends ItemView {
       .replace(/!\[[^\]]*\]\([^)]*\)/g, '')  // remove ![alt](url) images
       .toLowerCase();
     return stripped.includes(lowerQuery);
-  }
-
-  /** Render search result entries with keyword highlight. */
-  private renderSearchDayContent(day: DaySection, entries: JournalEntry[], query: string) {
-    day.el.setAttr('data-date', day.date.format('YYYY-MM-DD'));
-    day.el.toggleClass('jp-timeline-today', day.date.isSame(moment(), 'day'));
-    const headerRow = day.el.createDiv({ cls: 'jp-timeline-entry jp-timeline-entry--header' });
-    headerRow.createDiv({ cls: 'jp-timeline-dot jp-timeline-dot--header' });
-    const headerCard = headerRow.createDiv({ cls: 'jp-timeline-header-card' });
-    const headerText = headerCard.createDiv({ cls: 'jp-timeline-header-text' });
-    this.renderDateTitle(headerText, day.date);
-    headerText.createDiv({ cls: 'jp-timeline-header-sub', text: this.countLabel(entries.length, 'search') });
-    this.addOpenNoteBtn(headerCard, day);
-
-    const sourcePath = day.filePath ?? '';
-    const sorted = sortJournalEntries(entries, this.plugin.settings.sortOrder, getTimestampFormats(this.plugin.settings));
-
-    for (const entry of sorted) {
-      const row = day.el.createDiv({ cls: 'jp-timeline-entry' });
-      row.addClass(entry.type === 'task' ? 'jp-entry-task' : 'jp-entry-memo');
-      if (entry.type === 'task' && entry.completed) row.addClass('jp-task-completed');
-      const entryTags = extractTags(entry.text);
-      if (entryTags.length > 0) {
-        row.setAttr('data-tags', entryTags.join(' '));
-      }
-      row.createDiv({ cls: 'jp-timeline-dot' });
-
-      const head = row.createDiv({ cls: 'jp-timeline-entry-head' });
-      head.createSpan({ cls: 'jp-timestamp', text: entry.timestamp });
-      this.addEntryActions(head, day, entry);
-
-      const bubble = row.createDiv({ cls: 'jp-timeline-bubble jp-search-bubble' });
-      // Render markdown first, then highlight keywords in the resulting DOM
-      // text nodes. Empty query (tag mode) skips highlighting.
-      void MarkdownRenderer.render(this.app, entry.text, bubble, sourcePath, day.scope).then(() => {
-        if (query.length > 0) this.highlightKeyword(bubble, query);
-        this.finishEntryRender(head, bubble, sourcePath);
-      });
-
-      const openMenu = (evt: MouseEvent) => {
-        evt.preventDefault();
-        this.openEntryMenu(evt, day, entry);
-      };
-      head.addEventListener('contextmenu', openMenu);
-      bubble.addEventListener('contextmenu', openMenu);
-    }
   }
 
   /** Walk DOM text nodes and wrap keyword occurrences in highlight spans. */
@@ -1723,11 +1677,7 @@ export class JournalCaptureView extends ItemView {
     }
   }
 
-  /**
-   * Repaint the pinned module from today's checkbox tasks. Completion is never
-   * cached here: the journal checkbox is the single source of truth, so ticking
-   * the box in the editor or in the timeline keeps this in sync automatically.
-   */
+  /** The journal checkbox is the source of truth for each habit. */
   private async renderHabitBar(): Promise<void> {
     if (!this.habitBarEl) return;
     const habits = (this.plugin.settings.habits ?? []).filter(isHabitUsable);
@@ -1813,26 +1763,6 @@ export class JournalCaptureView extends ItemView {
     btn.toggleClass('is-active', visible);
   }
 
-  /** Mirror the TODO card's quick-toggle state; hidden while the module is off. */
-  private updateTodoToggle(): void {
-    const btn = this.todoToggleBtn;
-    if (!btn) return;
-    if (this.plugin.settings.todoEnabled) btn.show();
-    else btn.hide();
-    const label = t(this.todoVisibility ? 'capture.hideTodos' : 'capture.showTodos');
-    btn.setAttr('aria-label', label);
-    btn.setAttr('title', label);
-    btn.setAttr('aria-pressed', String(this.todoVisibility));
-    btn.toggleClass('is-active', this.todoVisibility);
-  }
-
-  /** Apply TODO settings without rebuilding the input or losing its draft. */
-  public refreshTodayTodosNow(): void {
-    this.todayTodos?.refreshNow();
-    this.updateTodoToggle();
-    if (this.timelineEl) this.applyEntryFilter();
-  }
-
   /** Invalidate time-derived statistics when a format or recognition rule changes. */
   public refreshTimestampSettingsNow(): void {
     this.invalidateStats();
@@ -1879,8 +1809,7 @@ export class JournalCaptureView extends ItemView {
         );
         await this.writeFileWithEditor(file, next);
       } else {
-        const payload = habitTaskPayload(habit, true);
-        const ok = await this.plugin.writeToTodayJournal(payload);
+        const ok = await this.plugin.writeHabitCheckIn(habit);
         if (!ok) return;
       }
 
@@ -1895,10 +1824,7 @@ export class JournalCaptureView extends ItemView {
   /**
    * Write `newContent` to `file`, keeping an open editor in step.
    *
-   * Mirrors what the timeline checkbox toggle does inline: when today's note is
-   * open, push the change through CodeMirror first so the visible buffer is not
-   * left stale, then persist. Without this, checking a habit while journaling
-   * would only show up after the editor reloads the file.
+   * Update CodeMirror first so the check-in appears without a file reload.
    */
   private async writeFileWithEditor(file: TFile, newContent: string): Promise<void> {
     this.app.workspace.iterateAllLeaves(leaf => {
@@ -1944,15 +1870,8 @@ export class JournalCaptureView extends ItemView {
     this.sentinelEl = root.createDiv({ cls: 'jp-timeline-sentinel' });
   }
 
-  /**
-   * Toolbar pinned (with the input card) above the timeline stream. Left: a
-   * label identifying the stream. Right: quick toggles for the habit and TODO
-   * cards, search + random-review tab switches and a filter dropdown (all
-   * entries / only tasks / only memos).
-   */
   private buildTimelineToolbar(root: HTMLElement) {
     const bar = root.createDiv({ cls: 'jp-timeline-toolbar' });
-    this.timelineToolbarEl = bar;
 
     // Left — home button: click to return to the daily timeline
     const homeBtn = bar.createEl('button', {
@@ -1975,11 +1894,9 @@ export class JournalCaptureView extends ItemView {
 
     bar.createDiv({ cls: 'jp-timeline-toolbar-spacer' });
 
-    // Right — action group: planning cards + search + random-review + filter
     const actions = bar.createDiv({ cls: 'jp-timeline-toolbar-actions' });
 
-    // Planning cards — quick show/hide for the habit and TODO cards. Hidden
-    // until the habit module reports that it has something to toggle.
+    // Hidden until the habit card has something to show.
     this.habitToggleBtn = actions.createEl('button', {
       cls: 'jp-timeline-toolbar-btn jp-timeline-habit-toggle',
       attr: { type: 'button' },
@@ -1992,18 +1909,6 @@ export class JournalCaptureView extends ItemView {
     });
     this.updateHabitToggle(false, false);
 
-    this.todoToggleBtn = actions.createEl('button', {
-      cls: 'jp-timeline-toolbar-btn jp-timeline-todo-toggle',
-      attr: { type: 'button' },
-    });
-    setIcon(this.todoToggleBtn, 'list-todo');
-    this.todoToggleBtn.addEventListener('click', () => {
-      this.todoVisibility = !this.todoVisibility;
-      this.todayTodos?.setCardVisible(this.todoVisibility);
-      this.updateTodoToggle();
-    });
-    this.updateTodoToggle();
-
     // 搜索日记 — toggles inline search mode
     this.searchTabBtn = actions.createEl('button', {
       cls: 'jp-timeline-toolbar-btn',
@@ -2012,38 +1917,6 @@ export class JournalCaptureView extends ItemView {
     setIcon(this.searchTabBtn, 'search');
     this.searchTabBtn.addEventListener('click', () => this.toggleTimelineMode('search'));
 
-    const filterBtn = actions.createEl('button', {
-      cls: 'jp-timeline-toolbar-btn jp-timeline-filter-btn',
-      attr: { 'aria-label': t('capture.filter'), title: t('capture.filter') },
-    });
-    this.filterBtn = filterBtn;
-    this.updateFilterBtn(filterBtn);
-    filterBtn.addEventListener('click', (evt) => {
-      const menu = new Menu();
-      const opts: Array<{ key: 'all' | 'task' | 'memo'; label: string; icon: string }> = [
-        { key: 'all', label: t('capture.filterAll'), icon: 'list' },
-        { key: 'task', label: t('capture.filterTask'), icon: 'square-check' },
-        { key: 'memo', label: t('capture.filterMemo'), icon: 'sticky-note' },
-      ];
-      for (const o of opts) {
-        menu.addItem((item) =>
-          item
-            .setTitle(o.label)
-            .setIcon(o.icon)
-            .setChecked(this.entryFilter === o.key)
-            .onClick(() => {
-              this.entryFilter = o.key;
-              this.updateFilterBtn(filterBtn);
-              this.applyEntryFilter();
-              this.saveViewState();
-            }),
-        );
-      }
-      menu.showAtMouseEvent(evt);
-    });
-
-    // Tag filter — its own button + menu so tag filtering is discoverable
-    // independently of the task/memo type filter.
     this.tagFilterBtn = actions.createEl('button', {
       cls: 'jp-timeline-toolbar-btn jp-timeline-tagfilter-btn',
       attr: { 'aria-label': t('capture.filterByTag'), title: t('capture.filterByTag') },
@@ -2246,67 +2119,6 @@ export class JournalCaptureView extends ItemView {
     this.tagFilterBtn.setAttr('aria-label', label);
   }
 
-  /** Sync the filter button's icon + active styling with `entryFilter`. */
-  private updateFilterBtn(btn: HTMLElement) {
-    const icon = this.entryFilter === 'task'
-      ? 'square-check'
-      : this.entryFilter === 'memo'
-        ? 'sticky-note'
-        : 'filter';
-    btn.empty();
-    setIcon(btn, icon);
-    btn.toggleClass('is-active', this.entryFilter !== 'all');
-  }
-
-  /**
-   * Apply the current filters across all rendered days.
-   *
-   * Type filter (task/memo) is presentational via a class on the timeline
-   * root — CSS hides the non-matching rows. The tag filter needs to match by
-   * value, so it toggles `display` per-row in JS and hides any day that ends
-   * up with no visible rows (checked via the day header's sibling rows).
-   *
-   * Both compose: a row is visible only if it survives the type filter AND
-   * (no tag filter, or it carries the active tag).
-   */
-  private applyEntryFilter() {
-    this.timelineEl.toggleClass('jp-filter-task', this.entryFilter === 'task');
-    this.timelineEl.toggleClass('jp-filter-memo', this.entryFilter === 'memo');
-    this.timelineEl.toggleClass('jp-hide-completed-today', !this.plugin.settings.todoShowCompleted);
-    const today = moment().format('YYYY-MM-DD');
-
-    // Tag hiding only applies in tag-filter mode. In daily mode the active tag
-    // is stale (the user left the tag view) and must NOT hide rows — the full
-    // timeline is restored via restoreDailyMode which clears nothing here.
-    const tag = this.timelineMode === 'tag' ? this.activeTagFilter : null;
-    this.timelineEl.querySelectorAll<HTMLElement>('.jp-timeline-day').forEach(dayEl => {
-      const isToday = dayEl.getAttribute('data-date') === today;
-      dayEl.toggleClass('jp-timeline-today', isToday);
-      const rows = Array.from(dayEl.querySelectorAll<HTMLElement>('.jp-timeline-entry'));
-      let visibleCount = 0;
-      for (const row of rows) {
-        if (row.classList.contains('jp-timeline-entry--header')) continue;
-        // Type filter already handled by CSS — but we still need to know if
-        // the row survives it for the day-level hide. Match what CSS does:
-        const hiddenByType =
-          (this.entryFilter === 'task' && !row.classList.contains('jp-entry-task')) ||
-          (this.entryFilter === 'memo' && !row.classList.contains('jp-entry-memo'));
-        const hiddenByTag =
-          tag !== null &&
-          (row.getAttribute('data-tags')?.split(/\s+/).includes(tag) ?? false) === false;
-
-        const hiddenByCompleted = isToday && !this.plugin.settings.todoShowCompleted
-          && row.classList.contains('jp-entry-task') && row.classList.contains('jp-task-completed');
-        const hidden = hiddenByType || hiddenByTag || hiddenByCompleted;
-        row.style.display = hidden ? 'none' : '';
-        if (!hidden) visibleCount++;
-      }
-      // Hide the whole day when no entry row survives, so a bare date header
-      // doesn't float with nothing beneath it.
-      dayEl.style.display = visibleCount === 0 ? 'none' : '';
-    });
-  }
-
   /**
    * Toolbar search/review buttons toggle between the three timeline modes.
    * Clicking the active mode's button returns to the daily timeline; clicking
@@ -2359,9 +2171,6 @@ export class JournalCaptureView extends ItemView {
         this.activeTagFilter = null;
         this.updateTagFilterBtn();
       }
-      this.nextProbeDate = moment().startOf('day').subtract(1, 'day');
-      this.exhausted = false;
-      this.loadingMore = false;
       void this.fullRebuild();
     } else if (mode === 'search') {
       this.exhausted = false;
@@ -2380,7 +2189,7 @@ export class JournalCaptureView extends ItemView {
       this.searchCursor = 0;
       // Bump the version so any in-flight scan is invalidated.
       this.searchVersion++;
-      this.buildFilteredScanQueue();
+      this.searchFileQueue = this.sortedDailyNotes(getAllDailyNotes()).map(note => note.file);
       this.renderTopLevelMessage(t('timeline.filteringTag', { tag: this.activeTagFilter }));
       void this.loadMoreFilteredScan();
     } else if (mode === 'review') {
@@ -2401,20 +2210,15 @@ export class JournalCaptureView extends ItemView {
     }
   }
 
-  /**
-   * Build the newest→oldest queue of all daily notes, used by both search and
-   * tag-filter lazy scans.
-   */
-  private buildFilteredScanQueue() {
-    const allNotes = getAllDailyNotes();
+  /** Resolve dates once per scan, including across long gaps between notes. */
+  private sortedDailyNotes(allNotes: Record<string, TFile>) {
     const queue: Array<{ date: moment.Moment; file: TFile }> = [];
     for (const file of Object.values(allNotes)) {
       if (!(file instanceof TFile)) continue;
       const date = getDateFromFile(file, 'day');
       if (date) queue.push({ date: date.clone().startOf('day'), file });
     }
-    queue.sort((a, b) => (a.date.isBefore(b.date) ? 1 : -1));
-    this.searchFileQueue = queue.map(q => q.file);
+    return queue.sort((a, b) => b.date.valueOf() - a.date.valueOf());
   }
 
   /**
@@ -2439,16 +2243,7 @@ export class JournalCaptureView extends ItemView {
     this.setTimelineMode('daily');
   }
 
-  /**
-   * The random-review page is for reading: the composer card and the two
-   * planning cards (habits + today's TODO) fold away so only the random day's
-   * notes remain. Every other mode brings them back.
-   *
-   * A root class does the hiding instead of inline `display`: the composer and
-   * both cards manage their own visibility elsewhere, and the planning wrapper
-   * is moved between the compact column and the desktop side panel, so a CSS
-   * rule keeps working across all of those paths.
-   */
+  /** Hide the composer and habit card while reading a random day. */
   private syncReviewChrome(): void {
     const root = this.containerEl.children[1] as HTMLElement | undefined;
     root?.toggleClass('jp-review-reading', this.timelineMode === 'review');
@@ -2493,7 +2288,6 @@ export class JournalCaptureView extends ItemView {
       const scroller = this.containerEl.children[1] as HTMLElement;
       scroller.scrollTo({ top: 0, behavior: 'smooth' });
     });
-    this.scrollTopBtnEl = btn;
 
     const scroller = this.containerEl.children[1] as HTMLElement;
     if (!scroller) return;
@@ -2530,7 +2324,6 @@ export class JournalCaptureView extends ItemView {
   // ── Full rebuild ────────────────────────────────────────────────────────
 
   async fullRebuild(): Promise<void> {
-    this.refreshTodayTodosNow();
     // A full rebuild always restores the daily timeline — search/review are
     // snapshots that are cleared by setTimelineMode instead.
     this.timelineMode = 'daily';
@@ -2558,15 +2351,27 @@ export class JournalCaptureView extends ItemView {
       return;
     }
 
-    // Reset scroll-window state
-    this.nextProbeDate = moment().startOf('day').subtract(1, 'day');
-    this.exhausted = false;
+    this.restoreSentinel();
+    this.exhausted = true;
     this.loadingMore = false;
-
-    // Always render today first (non-empty or not — gives users a stable
-    // anchor and shows the "no entries yet" hint).
     const today = moment().startOf('day');
-    const todayDay = await this.buildDaySection(today, /* allowEmpty */ true);
+    let todayFile: TFile | null = null;
+    try {
+      const notes = getAllDailyNotes();
+      todayFile = getDailyNote(today, notes);
+      this.historyQueue = this.sortedDailyNotes(notes).filter(note => note.date.isBefore(today));
+    } catch (err) {
+      console.error('[Journal Partner] daily note resolve failed', err);
+    }
+
+    // Today stays pinned even when no file has been created yet.
+    const queue = this.historyQueue;
+    const todayDay = await this.buildDaySection(today, true, todayFile);
+    if (queue !== this.historyQueue) {
+      todayDay?.scope.unload();
+      return;
+    }
+    this.exhausted = false;
     if (todayDay) {
       this.timelineEl.appendChild(todayDay.el);
       this.days.push(todayDay);
@@ -2576,77 +2381,52 @@ export class JournalCaptureView extends ItemView {
     await this.loadMore();
     // Habit state comes from today's journal, so repaint it with the rebuild.
     void this.renderHabitBar();
-    // Re-apply the active filter to freshly-rendered rows (in-DOM display
-    // state is lost on rebuild).
-    this.applyEntryFilter();
   }
 
-  /**
-   * Probe `probeWindow` calendar days backwards looking for non-empty
-   * journal sections, append any matches to the timeline. Updates
-   * `nextProbeDate` and may flip `exhausted`.
-   */
+  /** Page by non-empty journal days, never by elapsed calendar time. */
   private async loadMore(): Promise<void> {
     if (this.timelineMode === 'search' || this.timelineMode === 'tag') {
       await this.loadMoreFilteredScan();
       return;
     }
-    if (this.timelineMode === 'review' || this.timelineMode === 'favorites') {
-      // Review renders a single random day; favorites a flat list — nothing
-      // to load incrementally.
-      this.exhausted = true;
-      return;
-    }
-    if (this.loadingMore || this.exhausted) return;
+    if (this.timelineMode !== 'daily' || this.loadingMore || this.exhausted) return;
     this.loadingMore = true;
-
+    const queue = this.historyQueue;
+    const batchSize = 14;
+    let found = 0;
     try {
-      let probed = 0;
-      const today = moment().startOf('day');
-
-      while (probed < this.probeWindow) {
-        // Floor on lookback window
-        if (today.diff(this.nextProbeDate, 'days') > this.maxLookbackDays) {
-          this.exhausted = true;
-          break;
+      while (this.historyCursor < queue.length && found < batchSize) {
+        const { date, file } = queue[this.historyCursor++];
+        const day = await this.buildDaySection(date, false, file);
+        if (queue !== this.historyQueue) {
+          day?.scope.unload();
+          return;
         }
-
-        const date = this.nextProbeDate.clone();
-        this.nextProbeDate = this.nextProbeDate.clone().subtract(1, 'day');
-        probed++;
-
-        const day = await this.buildDaySection(date, /* allowEmpty */ false);
-        if (day) {
-          this.timelineEl.appendChild(day.el);
-          this.days.push(day);
-        }
+        if (!day) continue;
+        this.timelineEl.appendChild(day.el);
+        this.days.push(day);
+        found++;
       }
 
+      this.exhausted = this.historyCursor >= queue.length;
       if (this.exhausted) {
         this.markEndOfTimeline();
+      } else {
+        // A short batch may leave the sentinel inside the preload margin.
+        // Re-observe so it can fire without first leaving the viewport.
+        this.intersectionObs?.unobserve(this.sentinelEl);
+        this.intersectionObs?.observe(this.sentinelEl);
       }
-      // Re-apply the active filter to newly-appended rows.
-      this.applyEntryFilter();
     } finally {
-      this.loadingMore = false;
+      if (queue === this.historyQueue) this.loadingMore = false;
     }
   }
 
-  /**
-   * Build a day section element + scope for the given date.
-   * Returns null when the day has no content and `allowEmpty` is false.
-   */
   private async buildDaySection(
     date: moment.Moment,
     allowEmpty: boolean,
+    file: TFile | null,
   ): Promise<DaySection | null> {
-    let file: TFile | null = null;
-    try {
-      file = getDailyNote(date, getAllDailyNotes());
-    } catch (err) {
-      console.error('[Journal Partner] daily note resolve failed', err);
-    }
-
     let entries: JournalEntry[] = [];
     if (file) {
       try {
@@ -2681,7 +2461,7 @@ export class JournalCaptureView extends ItemView {
     return day;
   }
 
-  /** Use the same live buffer as TODO, including edits not yet saved by Obsidian. */
+  /** Include edits that Obsidian has not yet saved. */
   private findTimelineEditor(file: TFile): Editor | null {
     const active = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (active?.file?.path === file.path) return active.editor;
@@ -2696,11 +2476,6 @@ export class JournalCaptureView extends ItemView {
 
   /** Refresh just one day's section in place (used on vault.modify). */
   private async refreshDay(day: DaySection): Promise<void> {
-    // Skip re-render if this file is being modified by our task toggle
-    if (day.filePath && this.taskModifyingFiles.has(day.filePath)) {
-      return;
-    }
-
     let entries: JournalEntry[] = [];
     let file: TFile | null = null;
     try {
@@ -2731,29 +2506,24 @@ export class JournalCaptureView extends ItemView {
     day.el.empty();
 
     this.renderDayContent(day, entries);
-    // Fresh rows carry no in-DOM filter state — re-apply so a day refreshed
-    // while a tag filter is active doesn't leak hidden/shown rows.
-    this.applyEntryFilter();
   }
 
-  /** Render the date header + entry rows for one day into `day.el`. */
-  private renderDayContent(day: DaySection, entries: JournalEntry[]) {
+  private renderDayHeader(day: DaySection, count: number, mode: 'daily' | 'search'): void {
     day.el.setAttr('data-date', day.date.format('YYYY-MM-DD'));
-    day.el.toggleClass('jp-timeline-today', day.date.isSame(moment(), 'day'));
-    // Date header — first row of the day
-    const headerRow = day.el.createDiv({
-      cls: 'jp-timeline-entry jp-timeline-entry--header',
-    });
+    day.el.style.setProperty('--jp-day-hue', String(timelineDayHue(day.date)));
+    const headerRow = day.el.createDiv({ cls: 'jp-timeline-entry jp-timeline-entry--header' });
     headerRow.createDiv({ cls: 'jp-timeline-dot jp-timeline-dot--header' });
     const headerCard = headerRow.createDiv({ cls: 'jp-timeline-header-card' });
     const headerText = headerCard.createDiv({ cls: 'jp-timeline-header-text' });
     this.renderDateTitle(headerText, day.date);
-    headerText.createDiv({ cls: 'jp-timeline-header-sub', text: this.countLabel(entries.length, 'daily') });
-    // Skip the per-day open-note (crosshair) button in review mode — the
-    // timeline is a random snapshot, so the daily-note shortcut is confusing.
-    if (this.timelineMode !== 'review') {
-      this.addOpenNoteBtn(headerCard, day);
-    }
+    headerText.createDiv({ cls: 'jp-timeline-header-sub', text: this.countLabel(count, mode) });
+    if (this.timelineMode !== 'review') this.addOpenNoteBtn(headerCard, day);
+  }
+
+  /** Search and tag scans pass only matching entries, with an empty query for tags. */
+  private renderDayContent(day: DaySection, entries: JournalEntry[], query?: string) {
+    const filtered = query !== undefined;
+    this.renderDayHeader(day, entries.length, filtered ? 'search' : 'daily');
 
     if (entries.length === 0) {
       // Today with no entries — soft hint only
@@ -2768,124 +2538,23 @@ export class JournalCaptureView extends ItemView {
     for (const entry of sorted) {
       const row = day.el.createDiv({ cls: 'jp-timeline-entry' });
 
-      // Tag filter hook — expose this entry's hashtags on the row so the
-      // tag filter (applyEntryFilter) can match rows without re-parsing.
       const entryTags = extractTags(entry.text);
       if (entryTags.length > 0) {
         row.setAttr('data-tags', entryTags.join(' '));
       }
 
-      // Add task-specific classes if this is a task entry
-      if (entry.type === 'task') {
-        row.addClass('jp-entry-task');
-        if (entry.completed) {
-          row.addClass('jp-task-completed');
-        }
-      } else {
-        row.addClass('jp-entry-memo');
-      }
-
-      const dot = row.createDiv({ cls: 'jp-timeline-dot' });
-
-      // Regular memos: always filled dot
-      if (entry.type === 'memo') {
-        dot.addClass('jp-timeline-dot--filled');
-      }
-      // Tasks: special outlined dot with ring
-      else if (entry.type === 'task') {
-        dot.addClass('jp-timeline-dot--task-marker');
-      }
-
-      // Header: timestamp pill anchored to the dot via a short connector line.
+      row.createDiv({ cls: filtered ? 'jp-timeline-dot' : 'jp-timeline-dot jp-timeline-dot--filled' });
       const head = row.createDiv({ cls: 'jp-timeline-entry-head' });
       head.createSpan({ cls: 'jp-timestamp', text: entry.timestamp });
 
-      // Add checkbox icon after timestamp for task entries
-      if (entry.type === 'task') {
-        const checkbox = head.createDiv({ cls: 'jp-task-icon' });
-        if (entry.completed) {
-          setIcon(checkbox, 'check-square-2');
-        } else {
-          setIcon(checkbox, 'square');
-        }
-
-        // Make checkbox clickable to toggle completion status
-        checkbox.addEventListener('click', runAsync(async () => {
-          if (!day.filePath || this.taskModifyingFiles.has(day.filePath)) return;
-          const file = this.app.vault.getAbstractFileByPath(day.filePath);
-          if (!(file instanceof TFile)) return;
-          this.taskModifyingFiles.add(day.filePath);
-          try {
-            const completed = !entry.completed;
-            const settings = { ...this.plugin.settings, todoIncludeTimelineTasks: true };
-            const update = (content: string): string => {
-              const section = findSection(content, settings.targetHeading, settings.headingLevel);
-              if (!section) throw new Error(t('notice.contentChanged'));
-              const current = parseJournalEntries(content.slice(section.from, section.to), getTimestampPattern(settings))
-                .find(candidate => candidate.lineIndex === entry.lineIndex && candidate.type === 'task'
-                  && candidate.timestamp === entry.timestamp && candidate.text === entry.text
-                  && candidate.completed === entry.completed);
-              if (!current) throw new Error(t('notice.contentChanged'));
-              const firstLine = content.slice(0, section.from).split('\n').length - 1;
-              const todo = parseDailyTodos(content, settings).find(candidate =>
-                candidate.source === 'journal' && candidate.lineIndex === firstLine + entry.lineIndex);
-              if (!todo) throw new Error(t('notice.contentChanged'));
-              return setDailyTodoCompleted(content, todo, completed, settings);
-            };
-            const editor = this.findTimelineEditor(file);
-            if (editor) {
-              const content = editor.getValue();
-              const next = update(content);
-              if (next !== content) {
-                let offset = 0;
-                while (content[offset] === next[offset]) offset++;
-                editor.replaceRange(next[offset], editor.offsetToPos(offset), editor.offsetToPos(offset + 1));
-              }
-            } else {
-              await this.app.vault.process(file, update);
-            }
-
-            // Update the local entry state without replacing the live editor.
-            entry.completed = completed;
-
-            // Refresh the icon immediately
-            checkbox.empty();
-            if (entry.completed) {
-              setIcon(checkbox, 'check-square-2');
-              row.addClass('jp-task-completed');
-            } else {
-              setIcon(checkbox, 'square');
-              row.removeClass('jp-task-completed');
-            }
-
-            // Show success feedback
-            new Notice(entry.completed ? t('notice.taskDone') : t('notice.taskUndone'));
-
-            // A habit is "done" exactly when its timeline box is ticked, so keep
-            // the pinned module in step with this inline toggle.
-            this.scheduleHabitRefresh();
-            this.refreshTodayTodosNow();
-
-            // Clear the marking after a brief delay
-            window.setTimeout(() => {
-              this.taskModifyingFiles.delete(day.filePath);
-            }, 150);
-          } catch (err) {
-            console.error('[Journal Partner] toggle task failed:', err);
-            new Notice(t('notice.taskToggleFailed'));
-            // Clean up marking on error
-            this.taskModifyingFiles.delete(day.filePath);
-          }
-        }));
-      }
-
-      // Favorite heart — sits at the right end of the row head.
       this.addEntryActions(head, day, entry);
 
       // Body bubble: chat-style rounded card holding the rendered markdown.
-      const bubble = row.createDiv({ cls: 'jp-timeline-bubble' });
-      void MarkdownRenderer.render(this.app, entry.text, bubble, sourcePath, day.scope)
-        .then(() => this.finishEntryRender(head, bubble, sourcePath));
+      const bubble = row.createDiv({ cls: filtered ? 'jp-timeline-bubble jp-search-bubble' : 'jp-timeline-bubble' });
+      void MarkdownRenderer.render(this.app, entry.text, bubble, sourcePath, day.scope).then(() => {
+        if (query) this.highlightKeyword(bubble, query);
+        this.finishEntryRender(head, bubble, sourcePath);
+      });
 
       // Context menu: copy / delete (with optional audio cleanup).
       // Attached to both the timestamp pill and bubble so right-click /
@@ -3028,6 +2697,8 @@ export class JournalCaptureView extends ItemView {
 
   /** Tear down all loaded day sections (Component scopes + DOM). */
   private disposeDays() {
+    this.historyQueue = [];
+    this.historyCursor = 0;
     this.favoritesBoard?.destroy();
     this.favoritesBoard = null;
     this.timelineEl?.removeClass('jp-timeline--board');
@@ -3640,7 +3311,7 @@ export class JournalCaptureView extends ItemView {
     try {
       const content = await this.app.vault.cachedRead(file);
       const section = findSection(content, this.plugin.settings.targetHeading, this.plugin.settings.headingLevel);
-      // Entry line indices count from the section start, like the task toggle.
+      // Entry line indices count from the start of the journal section.
       if (section) line = content.slice(0, section.from).split('\n').length - 1 + entry.lineIndex;
     } catch (err) {
       console.error('[Journal Partner] locate entry failed', err);
@@ -3854,7 +3525,7 @@ export class JournalCaptureView extends ItemView {
     }
   }
 
-  // ── Entry context menu (copy / delete) ──────────────────────────────────
+  // ── Entry actions and context menu    ──────────────────────────────────
 
   private entryActions(day: DaySection, entry: JournalEntry) {
     const actions: Array<{ label: string; icon: string; run: () => void }> = [
@@ -3882,7 +3553,7 @@ export class JournalCaptureView extends ItemView {
     return actions;
   }
 
-  private openEntryMenu(evt: MouseEvent, day: DaySection, entry: JournalEntry) {
+  private openEntryMenu(evt: MouseEvent, day: DaySection, entry: JournalEntry, anchor?: HTMLElement) {
     const menu = new Menu();
     // Right-clicking an image: the card swallows the native menu, so surface
     // preview / copy here — otherwise the picture can't be enlarged or copied.
@@ -3900,11 +3571,23 @@ export class JournalCaptureView extends ItemView {
       }
       menu.addSeparator();
     }
+    if (Platform.isMobile) {
+      const saved = this.isFavorite(day.filePath, entry.lineIndex);
+      menu.addItem(item => item.setTitle(saved ? t('favorites.remove') : t('favorites.add'))
+        .setIcon(saved ? 'heart-off' : 'heart')
+        .onClick(() => void this.toggleFavorite(day, entry)));
+    }
     for (const action of this.entryActions(day, entry)) {
       if (action.icon === 'trash-2') menu.addSeparator();
       menu.addItem(item => item.setTitle(action.label).setIcon(action.icon).onClick(action.run));
     }
-    menu.showAtMouseEvent(evt);
+    if (anchor) {
+      // Keyboard activation has no meaningful pointer coordinates.
+      const rect = anchor.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
+    } else {
+      menu.showAtMouseEvent(evt);
+    }
   }
 
   /** Copy the raw markdown body of the entry (without `- HH:MM` prefix). */
@@ -4114,8 +3797,8 @@ export class JournalCaptureView extends ItemView {
           continue;
         }
         try {
-          await this.app.fileManager.trashFile(af);
-          trashed++;
+          const ok = (await this.app.fileManager.trashFile(af)) as boolean | void;
+          if (ok !== false) trashed++;
         } catch (err) {
           console.error(`[Journal Partner] trash audio failed: ${path}`, err);
         }
@@ -4154,8 +3837,6 @@ class CaptureComposer extends Component {
   input!: CaptureInput;
   private submitBtn!: HTMLButtonElement;
   private submitLabel!: HTMLSpanElement;
-  private taskBtn!: HTMLButtonElement;
-  private isTaskMode = false;
   // Tag picker — opened from the "+" that follows the chips, so the card has
   // a single tag entry point at the top-left.
   private tagPickerEl!: HTMLElement;
@@ -4202,8 +3883,6 @@ class CaptureComposer extends Component {
   private autocompleteType: '@' | '#' | null = null;
   private autocompleteSelectedIndex = 0;
   private autocompleteSuggestions: string[] = [];
-  private autocompleteStartPos = 0;  // position of @ or #
-  private autocompleteQuery = '';
 
   // ── Quick-record via URL scheme ──────────────────────────────────────────
   /** Bound to the inner startRecording closure once buildInputCard runs. */
@@ -4982,16 +4661,6 @@ class CaptureComposer extends Component {
     // Stop button centered under the waveform.
     recStopBtn.addEventListener('click', () => void doStop());
 
-    // Task button
-    this.taskBtn = buttonRow.createEl('button', {
-      cls: 'jp-capture-task-btn',
-      attr: { 'aria-label': t('capture.toggleTask') },
-    });
-    this.setTaskMode(this.isTaskMode);
-    this.taskBtn.addEventListener('click', () => {
-      this.setTaskMode(!this.isTaskMode);
-    });
-
     this.submitBtn = actions.createEl('button', {
       cls: 'jp-capture-submit',
     });
@@ -5003,13 +4672,6 @@ class CaptureComposer extends Component {
     });
 
     this.refreshSubmitState();
-  }
-
-  /** Keep the task-mode value and its button presentation in sync. */
-  private setTaskMode(enabled: boolean): void {
-    this.isTaskMode = enabled;
-    this.taskBtn.toggleClass('is-active', enabled);
-    setIcon(this.taskBtn, enabled ? 'square-check' : 'list');
   }
 
   // ── Random quote ("金句") ────────────────────────────────────────────────
@@ -5255,7 +4917,11 @@ class CaptureComposer extends Component {
         if (img.deleteOnRemove && img.vaultPath) {
           const af = this.app.vault.getAbstractFileByPath(img.vaultPath);
           if (af instanceof TFile) {
-            void this.app.fileManager.trashFile(af).catch(err => {
+            void Promise.resolve(this.app.fileManager.trashFile(af)).then(ok => {
+              if ((ok as boolean | void) === false) {
+                console.error('[Journal Partner] trash image returned false', img.vaultPath);
+              }
+            }).catch(err => {
               console.error('[Journal Partner] trash image failed', img.vaultPath, err);
             });
           }
@@ -5776,68 +5442,6 @@ class CaptureComposer extends Component {
   }
 
   /**
-   * Confirm-then-clear the capture textarea. Any `![[*.m4a]]` audio embeds
-   * in the text are extracted and their files moved to Obsidian's trash
-   * (recoverable), matching the timeline's delete-with-audio behaviour.
-   * Image embeds are text-only cleared (no file deletion) — clearing is for
-   * discarding a draft, not housekeeping attachments.
-   */
-  private async confirmClearInput(value: string): Promise<void> {
-    const audioPaths = extractAudioEmbeds(value);
-    const modal = new Modal(this.app);
-    modal.titleEl.setText(t('capture.clearTitle'));
-    modal.contentEl.addClass('jp-clear-confirm');
-    modal.contentEl.createEl('p', {
-      cls: 'jp-clear-confirm-question',
-      text: audioPaths.length > 0
-        ? t('capture.clearConfirmWithAudio', { n: audioPaths.length })
-        : t('capture.clearConfirm'),
-    });
-    if (audioPaths.length > 0) {
-      const list = modal.contentEl.createEl('ul', { cls: 'jp-clear-confirm-list' });
-      for (const p of audioPaths) list.createEl('li', { text: p });
-    }
-    const actions = modal.contentEl.createDiv({ cls: 'jp-delete-confirm-actions' });
-    const cancelBtn = actions.createEl('button', { cls: 'jp-delete-confirm-cancel', text: t('common.cancel') });
-    cancelBtn.addEventListener('click', () => modal.close());
-    const confirmBtn = actions.createEl('button', {
-      cls: 'mod-warning jp-delete-confirm-confirm',
-      text: t('common.clear'),
-    });
-    confirmBtn.addEventListener('click', runAsync(async () => {
-      modal.close();
-      // Trash embedded audio files (recoverable via Obsidian trash).
-      let trashed = 0;
-      for (const path of audioPaths) {
-        const af = this.app.vault.getAbstractFileByPath(path);
-        if (!(af instanceof TFile)) continue;
-        try {
-          await this.app.fileManager.trashFile(af);
-          trashed++;
-        } catch (err) {
-          console.error(`[Journal Partner] trash audio failed: ${path}`, err);
-        }
-      }
-      this.input.clear();
-      // Clear pending images too — a cleared draft shouldn't carry them.
-      for (const img of this.pendingImages) {
-        if (img.previewUrl) URL.revokeObjectURL(img.previewUrl);
-      }
-      this.pendingImages = [];
-      this.knownImageUrls.clear();
-      this.refreshPendingImages();
-      this.refreshSubmitState();
-      new Notice(
-        audioPaths.length > 0
-          ? t('notice.clearedWithTrash', { trashed, total: audioPaths.length })
-          : t('notice.cleared'),
-      );
-    }));
-    window.setTimeout(() => cancelBtn.focus(), 0);
-    modal.open();
-  }
-
-  /**
    * Runs after every change to the capture input (typing, paste, our own
    * inserts). github-image-uploader / Obsidian may drop image links straight
    * into the text — pull them into the pending strip so the two stay decoupled.
@@ -5881,16 +5485,7 @@ class CaptureComposer extends Component {
         ? `${this.selectedTags.join(' ')} `
         : '';
 
-      // Format entry based on mode
-      let text: string;
-      if (this.isTaskMode) {
-        // Task format: "[ ] tags text" — writeToTodayJournal will add the
-        // "- HH:MM" prefix. Tags go AFTER the checkbox so task detection in
-        // writeToTodayJournal still sees the leading "[ ]" marker.
-        text = `[ ] ${tagsPrefix}${raw}`;
-      } else {
-        text = `${tagsPrefix}${raw}`;
-      }
+      const text = `${tagsPrefix}${raw}`;
       // Images append at the END of the entry, after all text. Locally-picked
       // files that weren't saved yet are written to the vault here.
       const imageMarkdowns: string[] = [];
@@ -5948,11 +5543,9 @@ class CaptureComposer extends Component {
       return;
     }
 
-    const { type, query, pos } = trigger;
+    const { type, query } = trigger;
     // Store type as @ or #, treat [[ as @
     this.autocompleteType = type === '[[' ? '@' : type;
-    this.autocompleteQuery = query;
-    this.autocompleteStartPos = pos;
     this.autocompleteSelectedIndex = 0;
 
     let suggestions: string[] = [];

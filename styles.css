@@ -1,7 +1,7 @@
 /* ── Journal Partner ─────────────────────────────────────────────────────── */
 
 /* Share preview uses the export canvas, independent of the Obsidian theme.
-   Layout follows the WeRead plugin: preview on the left, settings on the right. */
+   Two-column modal layout: preview on the left, settings on the right. */
 .modal.jp-share-modal { width: min(940px, 94vw); max-height: 92vh; }
 .jp-share-layout {
   display: grid;
@@ -199,7 +199,6 @@
   --jp-fav-serif: ui-serif, 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
   --jp-tl-line: var(--jp-ts-bg, #ede9fe);
   --jp-tl-dot: var(--jp-ts-color, #7c3aed);
-  --jp-tl-dot-ring: color-mix(in srgb, var(--jp-tl-dot) 35%, transparent);
 
   display: flex;
   flex-direction: column;
@@ -210,31 +209,6 @@
   height: 100%;
   overflow-y: auto;
   background: var(--background-secondary);
-}
-
-/* Toolbar */
-.jp-capture-toolbar {
-  display: flex;
-  gap: 8px;
-  padding: 0 4px;
-}
-.jp-capture-toolbar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.jp-capture-toolbar-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
 }
 
 /* 输入卡片 + 时间线工具栏头部。此前用 sticky 吸附在滚动容器顶部，用户要求去掉
@@ -248,203 +222,6 @@
      its rounded corners. */
   background: transparent;
 }
-
-/* Planning tasks, below the habit card. */
-.jp-today-todos {
-  padding: 12px 14px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 12px;
-  background: var(--background-primary);
-}
-.jp-todo-add-form { display: flex; gap: 6px; margin-top: 12px; }
-.jp-todo-add-form .jp-todo-add-input { flex: 1; width: 0; min-width: 0; font-size: 13px; }
-.jp-todo-add-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; padding: 0; }
-.jp-todo-add-button svg { width: 16px; height: 16px; }
-.jp-todo-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  min-height: 26px;
-}
-.jp-todo-icon {
-  display: inline-flex;
-  color: var(--jp-tl-dot);
-}
-.jp-todo-icon svg { width: 16px; height: 16px; }
-.jp-todo-title { font-size: 13px; font-weight: 600; }
-.jp-todo-count {
-  min-width: 22px;
-  white-space: nowrap;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--background-secondary);
-  color: var(--text-muted);
-  font-size: 11px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.jp-todo-head-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.jp-todo-timeline-toggle,
-.jp-todo-visibility-toggle,
-.jp-todo-add-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  box-shadow: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.jp-todo-timeline-toggle:hover,
-.jp-todo-visibility-toggle:hover,
-.jp-todo-add-toggle:hover { background: var(--background-modifier-hover); }
-.jp-todo-add-toggle[aria-expanded="true"] { color: var(--jp-tl-dot); background: var(--background-modifier-hover); }
-.jp-todo-timeline-toggle[aria-pressed="true"],
-.jp-todo-visibility-toggle[aria-pressed="true"] { color: var(--jp-tl-dot); background: var(--background-modifier-hover); }
-.jp-todo-timeline-toggle svg,
-.jp-todo-visibility-toggle svg,
-.jp-todo-add-toggle svg { width: 15px; height: 15px; }
-.jp-todo-period {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  max-width: 100%;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--background-secondary);
-}
-.jp-todo-period .jp-todo-period-button {
-  height: auto;
-  min-height: 24px;
-  padding: 2px 7px;
-  border: 0;
-  border-radius: 5px;
-  box-shadow: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-.jp-todo-period .jp-todo-period-button:hover { background: var(--background-modifier-hover); }
-.jp-todo-period .jp-todo-period-button[aria-pressed="true"] {
-  background: var(--background-primary);
-  color: var(--text-normal);
-  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
-  font-weight: 600;
-}
-.jp-todo-period .jp-todo-period-button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 0;
-}
-.jp-todo-day {
-  margin: 8px 0 2px;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.jp-todo-day:first-child { margin-top: 2px; }
-.jp-todo-list {
-  max-height: 240px;
-  margin-top: 6px;
-  overflow-y: auto;
-}
-.jp-todo-row { display: flex; align-items: flex-start; min-width: 0; }
-.jp-todo-check-target {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 32px;
-  min-height: 34px;
-  cursor: pointer;
-}
-.jp-todo-checkbox { width: 18px; height: 18px; margin: 0; cursor: pointer; }
-.jp-todo-checkbox:disabled { cursor: wait; }
-.jp-todo-text {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  color: var(--text-normal);
-  font-size: 13px;
-  line-height: 22px;
-  overflow-wrap: anywhere;
-}
-.jp-todo-text > :first-child { margin-top: 0; }
-.jp-todo-text > :last-child { margin-bottom: 0; }
-.jp-todo-body > :first-child { margin-top: 0; }
-.jp-todo-body > :last-child { margin-bottom: 0; }
-.jp-todo-source {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 18px;
-  width: 18px; height: 18px; margin: 8px 0 0 6px; border-radius: 5px;
-  color: var(--text-muted); background: var(--background-modifier-hover);
-}
-.jp-todo-source svg { width: 12px; height: 12px; }
-.jp-todo-edit-button {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px;
-  width: 24px; height: 24px; margin: 5px 0 0 4px; padding: 0; border: 0; border-radius: 5px;
-  box-shadow: none; background: transparent; color: var(--text-faint); cursor: pointer; opacity: 0;
-  transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
-}
-.jp-todo-edit-button svg { width: 13px; height: 13px; }
-.jp-todo-row:hover .jp-todo-edit-button,
-.jp-todo-row:focus-within .jp-todo-edit-button { opacity: 1; }
-.jp-todo-edit-button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.jp-todo-edit-button:focus-visible { opacity: 1; outline: 2px solid var(--interactive-accent); outline-offset: 0; }
-.jp-todo-edit-button:disabled { cursor: wait; opacity: .4; }
-.jp-todo-row--editing .jp-todo-edit-button { display: none; }
-.jp-todo-delete-button {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 24px;
-  width: 24px; height: 24px; margin: 5px 0 0 2px; padding: 0; border: 0; border-radius: 5px;
-  box-shadow: none; outline: none; background: transparent; color: var(--text-faint); cursor: pointer;
-  opacity: 0; transition: opacity 120ms ease, color 120ms ease;
-}
-.jp-todo-delete-button svg { width: 13px; height: 13px; }
-.jp-todo-row:hover .jp-todo-delete-button,
-.jp-todo-row:focus-within .jp-todo-delete-button { opacity: 1; }
-.jp-todo-delete-button:hover,
-.jp-todo-delete-button:active { color: var(--text-error); background: transparent; box-shadow: none; }
-.jp-todo-delete-button:focus-visible { opacity: 1; outline: 2px solid var(--interactive-accent); outline-offset: 0; }
-.jp-todo-delete-button:disabled { cursor: wait; opacity: .4; }
-.jp-todo-row--editing .jp-todo-delete-button { display: none; }
-@media (hover: none) { .jp-todo-delete-button { opacity: 1; } }
-.jp-todo-edit-form { display: flex; align-items: flex-start; gap: 4px; }
-.jp-todo-edit-input {
-  flex: 1; min-width: 0; min-height: 30px; max-height: 140px; resize: vertical;
-  padding: 4px 7px; border: 1px solid var(--interactive-accent); border-radius: 6px;
-  background: var(--background-primary); color: var(--text-normal);
-  font-family: inherit; font-size: 13px; line-height: 20px;
-}
-.jp-todo-edit-cancel,
-.jp-todo-edit-save {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 26px;
-  width: 26px; height: 26px; margin-top: 2px; padding: 0; border: 0; border-radius: 6px;
-  box-shadow: none; background: var(--background-modifier-hover); color: var(--text-muted); cursor: pointer;
-}
-.jp-todo-edit-cancel svg, .jp-todo-edit-save svg { width: 14px; height: 14px; }
-.jp-todo-edit-cancel:hover { color: var(--text-normal); }
-.jp-todo-edit-save { background: var(--interactive-accent); color: var(--text-on-accent); }
-@media (hover: none) { .jp-todo-edit-button { opacity: 1; } }
-.jp-todo-row--timeline .jp-todo-body {
-  height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
-.jp-todo-row--timeline .jp-todo-body :is(p, div, ul, ol, li, blockquote, pre) {
-  display: inline; margin: 0; padding: 0;
-}
-.jp-todo-row--timeline .jp-todo-body br { display: none; }
-.jp-todo-row--timeline .jp-todo-body :is(img, audio, video, .internal-embed) { display: none; }
-.is-mobile .jp-todo-source { margin-top: 11px; }
-.jp-hide-completed-today .jp-timeline-today .jp-task-completed { display: none; }
-.jp-todo-row.is-done .jp-todo-text { color: var(--text-muted); text-decoration: line-through; }
-.jp-todo-empty { padding: 8px 0 2px; color: var(--text-muted); font-size: 12px; }
-.is-mobile .jp-todo-check-target { flex-basis: 40px; min-height: 40px; }
-.is-mobile .jp-todo-text { padding-top: 9px; padding-bottom: 9px; }
 
 /* One surface owns the input's background, outline and rounded corners.
    Keep overflow visible so tag pickers and suggestions can leave the card. */
@@ -914,8 +691,6 @@
 }
 .jp-capture-image-btn,
 .jp-capture-mic-btn,
-.jp-capture-clear-btn,
-.jp-capture-task-btn,
 .jp-capture-quote-btn {
   background: transparent !important;
   border: none !important;
@@ -938,16 +713,9 @@
 }
 .jp-capture-image-btn:hover,
 .jp-capture-mic-btn:hover,
-.jp-capture-clear-btn:hover,
-.jp-capture-task-btn:hover,
 .jp-capture-quote-btn:hover {
   color: var(--jp-tl-dot) !important;
   background-color: color-mix(in srgb, var(--jp-tl-dot) 10%, transparent) !important;
-}
-.jp-capture-task-btn.is-active {
-  color: #4f46e5 !important;
-  background-color: transparent !important;
-  border: none !important;
 }
 .jp-capture-mic-btn.is-recording {
   color: var(--text-error);
@@ -1262,18 +1030,6 @@ button.jp-capture-submit {
   color: var(--text-faint);
 }
 
-/* Entry filtering — hide the non-matching row type */
-.jp-timeline.jp-filter-task .jp-entry-memo,
-.jp-timeline.jp-filter-memo .jp-entry-task {
-  display: none;
-}
-/* Hide a day entirely when none of its entries survive the filter, so we
-   don't leave a bare date header floating with no rows beneath it. */
-.jp-timeline.jp-filter-task .jp-timeline-day:not(:has(.jp-entry-task)),
-.jp-timeline.jp-filter-memo .jp-timeline-day:not(:has(.jp-entry-memo)) {
-  display: none;
-}
-
 .jp-timeline {
   position: relative;
   padding-left: 24px;
@@ -1301,7 +1057,7 @@ button.jp-capture-submit {
 .jp-timeline-dot {
   position: absolute;
   left: -22px;
-  top: 6px;
+  top: 15px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -1316,54 +1072,9 @@ button.jp-capture-submit {
   border-color: var(--jp-tl-dot) !important;
 }
 
-/* Tasks: hollow dot with outer ring */
-.jp-timeline-dot--task-marker {
-  width: 12px !important;
-  height: 12px !important;
-  left: -23px !important;
-  top: 5px !important;
-  background: transparent !important;
-  border: 2px solid var(--jp-tl-dot) !important;
-  box-shadow: 0 0 0 2px var(--background-primary),
-              0 0 0 3px var(--jp-tl-dot) !important;
-}
-
-/* Task icon after timestamp */
-.jp-task-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-left: 6px;
-  flex-shrink: 0;
-  color: #4f46e5;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.jp-task-icon:hover {
-  transform: scale(1.15);
-  opacity: 0.8;
-}
-
-.jp-task-icon svg {
-  width: 16px;
-  height: 16px;
-  color: #4f46e5;
-  stroke-width: 2;
-}
-
-.theme-dark .jp-task-icon {
-  color: #6366f1;
-}
-
-.theme-dark .jp-task-icon svg {
-  color: #6366f1;
-}
-
-/* Always-visible actions above each timeline bubble. */
 .jp-entry-actions {
+  grid-area: 1 / 3;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1406,159 +1117,150 @@ button.jp-capture-submit {
 }
 .jp-fav-icon.is-active svg { fill: #e11d48; }
 
-/* Timeline entry: dot + connector + timestamp pill on the same baseline,
-   then a content bubble that hangs off below the timestamp. */
-.jp-timeline-entry-head {
+/* The mobile menu is the only button. Its heart marks a saved entry. */
+.is-mobile .jp-entry-actions {
+  padding-left: 4px;
+}
+.is-mobile .jp-entry-actions .jp-entry-more {
   position: relative;
+  width: 32px;
+  height: 32px;
+  margin-block: -3px;
+}
+.jp-entry-saved {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #e11d48;
+}
+.jp-entry-more.has-favorite .jp-entry-saved {
   display: flex;
-  align-items: center;
-  min-height: 22px;
-  margin-bottom: 10px;
 }
-/* Connector line from the timeline dot to the timestamp pill */
-.jp-timeline-entry-head::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 50%;
-  width: 12px;
-  height: 2px;
-  background: var(--jp-tl-line);
-  border-radius: 2px;
-  transform: translateY(-50%);
-}
-.jp-timeline-entry-head .jp-timestamp {
-  position: relative;
-  margin-right: 0;
-}
-/* Smooth curved tail dropping from the bottom-center of the timestamp
-   pill and landing on the bubble's top edge. The box's left edge sits
-   at the pill's horizontal center, with border-left going straight
-   down then curving rightward into a short horizontal segment. */
-.jp-timeline-entry-head .jp-timestamp::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  width: 14px;
-  height: 10px;
-  border-left: 2px solid var(--jp-tl-line);
-  border-bottom: 2px solid var(--jp-tl-line);
-  border-bottom-left-radius: 12px;
-  pointer-events: none;
+.jp-entry-saved svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
 }
 
-/* Content bubble — chat-style rounded card with a very faint accent tint */
-.jp-timeline-bubble {
+/* Keep saved hearts visible, and reveal both controls for keyboard users. */
+@media (hover: hover) {
+  body:not(.is-mobile) .jp-entry-actions .jp-entry-action {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  body:not(.is-mobile) .jp-timeline-entry:hover .jp-entry-action,
+  body:not(.is-mobile) .jp-timeline-entry:focus-within .jp-entry-action,
+  body:not(.is-mobile) .jp-entry-actions .jp-fav-icon.is-active {
+    opacity: 1;
+  }
+}
+
+/* Share tracks across days so mixed timestamp formats never shift the body. */
+.jp-timeline:not(.jp-timeline--board) {
+  display: grid;
+  grid-template-columns: fit-content(clamp(104px, 30%, 160px)) minmax(0, 1fr) auto;
+}
+.jp-timeline > *,
+.jp-timeline-day > * {
+  grid-column: 1 / -1;
+}
+.jp-timeline-day {
+  --jp-tl-dot: oklch(44% 0.14 var(--jp-day-hue, 251));
+  --jp-day-fill: color-mix(in srgb, var(--jp-tl-dot) 8%, var(--background-primary));
+  --jp-day-border: color-mix(in srgb, var(--jp-tl-dot) 20%, var(--background-primary));
   position: relative;
-  background: color-mix(in srgb, var(--jp-tl-dot) 6%, var(--background-primary));
-  border: 1px solid color-mix(in srgb, var(--jp-tl-dot) 14%, transparent);
-  border-radius: 12px;
-  padding: 10px 14px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.theme-dark .jp-timeline-day {
+  --jp-tl-dot: oklch(80% 0.13 var(--jp-day-hue, 251));
+  --jp-day-fill: color-mix(in srgb, var(--jp-tl-dot) 12%, var(--background-primary));
+}
+.jp-timeline-day + .jp-timeline-day {
+  margin-top: 16px;
+}
+.jp-timeline-entry:where(:not(.jp-timeline-entry--header)) {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  margin-bottom: 6px;
+  padding: 7px 10px;
+  background: var(--jp-day-fill);
+  border: 1px solid var(--jp-day-border);
+  border-radius: 10px;
+}
+.jp-timeline-entry-head {
+  display: contents;
+}
+.jp-timeline-entry-head .jp-timestamp {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+  min-width: 0;
+  margin: 0 10px 0 0;
+  padding: 0 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--jp-tl-dot);
+  background: color-mix(in srgb, var(--jp-tl-dot) 13%, transparent);
+  box-shadow: none;
+}
+.jp-timeline-bubble {
+  grid-area: 1 / 2;
+  position: relative;
+  min-width: 0;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--text-normal);
-  word-break: break-word;
-  /* MarkdownRenderer owns line breaks; pre-wrap exposes HTML formatting
-     newlines between paragraphs/list items as extra visible blank lines. */
+  overflow-wrap: anywhere;
+  /* MarkdownRenderer owns line breaks between blocks. */
   white-space: normal;
 }
-
-/* Dark theme adjustments */
-.theme-dark .jp-timeline-bubble {
-  background: color-mix(in srgb, var(--jp-tl-dot) 12%, var(--background-primary));
-  border-color: color-mix(in srgb, var(--jp-tl-dot) 22%, transparent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+.jp-timeline-entry > .jp-timeline-bubble {
+  padding-block: max(0px, (26px - 1lh) / 2);
 }
-
-/* ── Favorites list rows ────────────────────────────────────────────────── */
-.jp-fav-day {
-  cursor: default;
-}
-.jp-fav-row .jp-timestamp {
-  /* Date + weekday + time chip is wider than a bare HH:MM — keep it compact. */
-  font-size: 11.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.jp-timeline-bubble :is(pre, table, audio) {
   max-width: 100%;
+  overflow-x: auto;
 }
-.jp-fav-row .jp-timeline-bubble {
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+.jp-timeline-bubble table {
+  display: block;
 }
-.jp-fav-row .jp-timeline-bubble:hover {
-  border-color: color-mix(in srgb, var(--jp-tl-dot) 34%, transparent);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-/* Task entry styling */
-.jp-timeline-entry.jp-entry-task .jp-timeline-bubble {
-  background: color-mix(in srgb, #4f46e5 6%, var(--background-primary));
-  border-color: color-mix(in srgb, #4f46e5 14%, transparent);
-}
-.theme-dark .jp-timeline-entry.jp-entry-task .jp-timeline-bubble {
-  background: color-mix(in srgb, #4f46e5 12%, var(--background-primary));
-  border-color: color-mix(in srgb, #4f46e5 22%, transparent);
-}
-.jp-timeline-entry.jp-entry-task.jp-task-completed .jp-timeline-bubble {
-  opacity: 0.6;
-}
-.jp-timeline-entry.jp-entry-task.jp-task-completed .jp-timeline-entry-head .jp-timestamp {
-  opacity: 0.6;
+.jp-timeline-day .jp-card-tags {
+  grid-area: 2 / 2 / auto / -1;
+  margin-top: 4px;
 }
 
 /* Timeline date-header node (first row) */
 .jp-timeline-entry--header {
-  margin-bottom: 16px;
+  margin-bottom: 6px;
 }
 .jp-timeline-dot--header {
   width: 14px;
   height: 14px;
-  left: -24px;
-  top: 4px;
+  left: -23px;
+  top: 5px;
   background: var(--jp-tl-dot);
   border: 3px solid var(--background-secondary);
   box-shadow: 0 0 0 2px var(--jp-tl-dot);
 }
 .jp-timeline-header-card {
-  padding: 0 0 4px 2px;
+  padding: 0 2px;
   display: flex;
   align-items: flex-start;
   gap: 8px;
 }
 .jp-timeline-header-text {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
   flex: 1;
   min-width: 0;
-}
-.jp-timeline-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-}
-.jp-timeline-header-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.jp-timeline-header-btn:hover {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-.jp-timeline-header-btn svg {
-  width: 14px;
-  height: 14px;
 }
 /* Locate / open-note button in date header */
 .jp-timeline-open-btn {
@@ -1588,7 +1290,7 @@ button.jp-capture-submit {
 .jp-timeline-header-title {
   font-size: 16px;
   font-weight: 700;
-  color: var(--text-normal);
+  color: var(--jp-tl-dot);
   letter-spacing: 0.02em;
   line-height: 1.4;
 }
@@ -1611,12 +1313,8 @@ button.jp-capture-submit {
   font-variant-numeric: tabular-nums;
 }
 
-.jp-timeline-theme-card .jp-entry-actions {
-  flex-wrap: wrap;
-  gap: 2px;
-}
-body.is-mobile.jp-hide-mobile-navbar .mobile-navbar,
-body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-toolbar, .mobile-toolbar-spacer) {
+body.is-mobile.jp-hide-mobile-navbar:not(.has-native-chrome) .mobile-navbar,
+body.is-mobile:not(.has-native-chrome):has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-toolbar, .mobile-toolbar-spacer) {
   display: none;
 }
 
@@ -1624,28 +1322,11 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
 .jp-timeline-theme-card .jp-timeline {
   padding-left: 0;
 }
-.jp-timeline-theme-card .jp-timeline::before,
-.jp-timeline-theme-card .jp-timeline-entry-head::before,
-.jp-timeline-theme-card .jp-timeline-entry-head .jp-timestamp::after {
+.jp-timeline-theme-card .jp-timeline::before {
   content: none;
 }
 .jp-timeline-theme-card .jp-timeline-dot {
   display: none;
-}
-.jp-timeline-theme-card .jp-timeline-entry:not(.jp-timeline-entry--header) {
-  padding: 12px 16px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
-  background: var(--background-primary);
-}
-.jp-timeline-theme-card .jp-timeline-entry.jp-entry-task {
-  border-inline-start: 3px solid var(--interactive-accent);
-}
-.jp-timeline-theme-card .jp-timeline-entry.jp-task-completed {
-  border-inline-start-color: var(--background-modifier-border);
-}
-.jp-timeline-theme-card .jp-task-icon svg {
-  color: var(--text-accent);
 }
 .jp-card-tags,
 .jp-timeline-theme-card .jp-entry-inline-tag {
@@ -1671,27 +1352,6 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.jp-timeline-theme-card .jp-timeline-entry-head {
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-bottom: 8px;
-}
-.jp-timeline-theme-card .jp-timeline-entry-head .jp-timestamp {
-  padding: 2px 8px;
-  border-radius: 999px;
-  box-shadow: none;
-  font-variant-numeric: tabular-nums;
-}
-.jp-timeline-theme-card .jp-timeline .jp-timeline-entry > .jp-timeline-bubble {
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-.jp-timeline-theme-card .jp-fav-row:hover {
-  cursor: pointer;
-  border-color: var(--background-modifier-border-hover);
-}
 .jp-timeline-theme-card .jp-timeline-entry--header {
   margin-bottom: 8px;
 }
@@ -1699,10 +1359,6 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
   padding: 0 0 6px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
-.is-mobile .jp-timeline-theme-card .jp-timeline-entry:not(.jp-timeline-entry--header) {
-  padding: 10px 12px;
-}
-
 /* Markdown rendered body — flatten paragraph margins so bubbles stay tight */
 .jp-timeline-bubble > :first-child {
   margin-top: 0;
@@ -1781,8 +1437,8 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
 }
 .jp-image-lightbox-toolbar {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  right: calc(12px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
   z-index: 2;
   display: flex;
   gap: 8px;
@@ -1830,24 +1486,6 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
   outline: none !important;
   box-shadow: none !important;
   -webkit-box-shadow: none !important;
-}
-
-/* Toolbar layout — spacer pushes date-nav cluster right, hidden state for
-   the "today" button when already on today. */
-.jp-capture-toolbar-spacer {
-  flex: 1;
-}
-.jp-capture-toolbar-btn--hidden {
-  display: none !important;
-}
-
-/* Continuous-scroll timeline: each day is a sub-section; the vertical line
-   already drawn by .jp-timeline::before spans the whole stream. */
-.jp-timeline-day {
-  position: relative;
-}
-.jp-timeline-day + .jp-timeline-day {
-  margin-top: 18px;
 }
 
 /* Infinite-scroll sentinel — invisible 1px element observed for intersection */
@@ -1971,13 +1609,6 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
   gap: 8px;
   margin-top: 8px;
 }
-.jp-edit-entry-cancel,
-.jp-edit-entry-save {
-  padding: 6px 16px;
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-}
 
 /* ── Tab bar (capture / stats) ──────────────────────────────────────────── */
 
@@ -1991,11 +1622,17 @@ body.is-mobile:has(.jp-capture-root .jp-capture-input:focus-within) :is(.mobile-
   margin-bottom: 6px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
-body.is-mobile .view-content.jp-capture-root {
+/* Legacy web mobile chrome places .view-header above .view-content.
+   Obsidian 1.16+ native chrome floats over .view-content and relies on its
+   default top inset (--native-header-inset / safe area), so keep it intact. */
+body.is-mobile:not(.has-native-chrome):not(.is-sidebar-web-view) .view-content.jp-capture-root {
   padding-top: 0;
 }
 body.is-mobile .jp-tab-bar {
   padding-top: 0;
+}
+body.is-mobile.has-native-chrome :is(.jp-pane-capture, .jp-pane-stats) {
+  padding-bottom: calc(72px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .jp-tab-btn.clickable-icon {
   flex: none;
@@ -2022,40 +1659,6 @@ body.is-mobile .jp-tab-bar {
   box-shadow: inset 0 -2px var(--interactive-accent);
 }
 
-/* Search bar — appears below tab bar when search tab is active */
-.jp-search-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -4px 0 10px;
-  padding: 6px 10px;
-  background: var(--background-secondary);
-  border-radius: 8px;
-  border: 1px solid var(--background-modifier-border);
-}
-.jp-search-bar-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-.jp-search-bar-icon svg {
-  width: 14px;
-  height: 14px;
-}
-.jp-search-input {
-  flex: 1;
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-  background: transparent;
-  color: var(--text-normal);
-  font-size: 13px;
-  padding: 0;
-  min-width: 0;
-}
-.jp-search-input::placeholder {
-  color: var(--text-faint);
-}
 /* Keyword highlight in search results */
 .jp-search-highlight {
   background: color-mix(in srgb, var(--jp-tl-dot) 22%, transparent);
@@ -2117,50 +1720,15 @@ body.is-mobile .jp-tab-bar {
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }
+body.is-mobile.has-native-chrome .jp-scroll-top-btn {
+  bottom: calc(80px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
 .jp-scroll-top-btn:hover {
   background: color-mix(in srgb, var(--jp-tl-dot) 85%, #000);
 }
 .jp-scroll-top-btn svg {
   width: 18px;
   height: 18px;
-}
-/* ── Random review pane ───────────────────────────────────────────────────── */
-
-.jp-review-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.jp-review-date {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-normal);
-  letter-spacing: 0.02em;
-}
-.jp-review-reroll-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-.jp-review-reroll-btn:hover {
-  color: var(--jp-tl-dot);
-  background: color-mix(in srgb, var(--jp-tl-dot) 10%, transparent);
-}
-.jp-review-reroll-btn svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* ── Yearly stats view ────────────────────────────────────────────────────
@@ -2170,7 +1738,6 @@ body.is-mobile .jp-tab-bar {
 
 .jp-pane-stats {
   --jp-stats-accent: var(--jp-ts-color, #7c3aed);
-  --jp-stats-accent-soft: var(--jp-ts-bg, #ede9fe);
   --jp-stats-tint: color-mix(in srgb, var(--jp-stats-accent) 10%, transparent);
 }
 
@@ -2396,22 +1963,24 @@ body.is-mobile .jp-tab-bar {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
+  padding-right: 2px;
   padding-bottom: 2px;
 }
 .jp-stats-grid {
   display: grid;
-  grid-template-columns: 18px repeat(var(--jp-heat-weeks, 53), minmax(7px, 1fr));
+  grid-template-columns: 24px repeat(var(--jp-heat-weeks, 53), minmax(7px, 1fr));
   grid-template-rows: 16px;
   grid-auto-rows: auto;
   gap: 3px;
-  max-width: calc(18px + var(--jp-heat-weeks, 53) * 19px);
+  max-width: calc(24px + var(--jp-heat-weeks, 53) * 19px);
 }
 .jp-stats-daylabel {
   grid-column: 1;
   align-self: center;
   font-size: 10px;
-  line-height: 1;
-  color: var(--text-faint);
+  /* Only the squares should size each row, even when smaller than the text. */
+  line-height: 0;
+  color: var(--text-muted);
 }
 .jp-stats-monthlabel {
   grid-row: 1;
@@ -2420,7 +1989,7 @@ body.is-mobile .jp-tab-bar {
   white-space: nowrap;
   font-size: 10.5px;
   line-height: 16px;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 .jp-stats-cell {
   aspect-ratio: 1;
@@ -2439,7 +2008,7 @@ body.is-mobile .jp-tab-bar {
   box-shadow: inset 0 0 0 1px var(--background-modifier-border);
 }
 .jp-stats-cell.is-today {
-  outline: 2px solid var(--jp-stats-accent);
+  outline: 1px solid var(--jp-stats-accent);
   outline-offset: 1px;
 }
 /* 5-level ramp via color-mix so it follows the timestamp colour setting. */
@@ -2466,7 +2035,7 @@ body.is-mobile .jp-tab-bar {
 .jp-stats-legend-label {
   padding: 0 3px;
   font-size: 10.5px;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 
 /* Monthly bars in the year view. */
@@ -2595,25 +2164,6 @@ body.is-mobile .jp-tab-bar {
 }
 .jp-stt-guide-table td a {
   font-size: 11.5px;
-}
-
-/* ── Clear-input confirm modal ──────────────────────────────────────────── */
-.jp-clear-confirm .jp-clear-confirm-question {
-  margin: 0 0 10px;
-  color: var(--text-normal);
-  line-height: 1.6;
-}
-.jp-clear-confirm-list {
-  margin: 0 0 14px;
-  padding-left: 20px;
-  color: var(--text-muted);
-  font-size: 12.5px;
-  max-height: 160px;
-  overflow: auto;
-}
-.jp-clear-confirm-list li {
-  word-break: break-all;
-  margin: 2px 0;
 }
 
 /* ── Focus-recording mode ───────────────────────────────────────────────── */
@@ -3039,28 +2589,17 @@ body.is-mobile .jp-tab-bar {
   min-width: 180px;
 }
 
-/* ── Desktop workspace: navigation · writing · actionable cards ──────────
-   compact (narrower):   writing only, navigation as a bar on top
-   wide (view ≥ 800px):  rail | writing | cards
-   full (view ≥ 1120px): rail expands with a calendar and the tag list, and the
-                         three columns are capped and centred as one block.
-   The rail only exists in the multi-column tiers. It carries the navigation
-   when the direction setting is vertical (icon strip in `wide`, labelled list
-   in `full`); with the default horizontal direction the navigation stays a bar
-   on top and the rail is limited to the calendar and tags in `full`.
-   Mobile never gets a rail and keeps the horizontal bar. */
+/* Desktop workspace: writing and a single scrollable right panel.
+   Full width adds calendar and tags inside the panel. Compact views and
+   mobile keep the horizontal navigation above a single writing column. */
 .jp-tab-btn.jp-desktop-search {
-  display: none;
-}
-.jp-rail {
   display: none;
 }
 
 .jp-capture-root.jp-layout-wide {
-  --jp-rail-width: 44px;
   --jp-side-width: clamp(240px, 30%, 320px);
   display: grid;
-  grid-template-columns: var(--jp-rail-width) minmax(0, 1fr) var(--jp-side-width);
+  grid-template-columns: minmax(0, 1fr) var(--jp-side-width);
   grid-template-rows: minmax(min-content, 1fr);
   align-items: start;
   gap: 0 clamp(12px, 2%, 20px);
@@ -3068,9 +2607,8 @@ body.is-mobile .jp-tab-bar {
   overflow-y: auto;
 }
 .jp-capture-root.jp-layout-full {
-  --jp-rail-width: 212px;
   --jp-side-width: 320px;
-  grid-template-columns: var(--jp-rail-width) minmax(0, 700px) var(--jp-side-width);
+  grid-template-columns: minmax(0, 700px) var(--jp-side-width);
   justify-content: center;
   column-gap: 24px;
   padding: 20px 24px 24px;
@@ -3078,14 +2616,14 @@ body.is-mobile .jp-tab-bar {
 .jp-capture-root.jp-layout-wide > .jp-pane-capture,
 .jp-capture-root.jp-layout-wide > .jp-pane-stats {
   min-width: 0;
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   width: 100%;
   margin: 0 auto;
   padding-top: 0;
 }
-.jp-capture-root.jp-has-rail > .jp-rail,
 .jp-capture-root.jp-layout-wide > .jp-side-panel {
+  grid-column: 2;
   min-width: 0;
   grid-row: 1;
   align-self: start;
@@ -3096,21 +2634,15 @@ body.is-mobile .jp-tab-bar {
   scrollbar-width: none;
   display: flex;
   flex-direction: column;
-}
-.jp-capture-root.jp-has-rail > .jp-rail {
-  grid-column: 1;
-  gap: 4px;
-}
-.jp-capture-root.jp-layout-wide > .jp-side-panel {
-  grid-column: 3;
   gap: 12px;
   animation: jp-side-in 0.16s ease-out;
 }
-/* Horizontal navigation (`jp-nav-horizontal`): its own row above the columns.
-   The rail keeps the calendar and tag list in the full tier — it just no
-   longer carries the navigation. */
+.jp-layout-wide .jp-side-panel > * {
+  flex: none;
+}
+/* Reserve the full height of the scrollable tab bar even on long timelines. */
 .jp-capture-root.jp-nav-horizontal.jp-layout-wide {
-  grid-template-rows: auto minmax(min-content, 1fr);
+  grid-template-rows: max-content minmax(min-content, 1fr);
 }
 .jp-capture-root.jp-nav-horizontal > .jp-tab-bar {
   grid-column: 1 / -1;
@@ -3119,54 +2651,28 @@ body.is-mobile .jp-tab-bar {
 }
 .jp-capture-root.jp-nav-horizontal > .jp-pane-capture,
 .jp-capture-root.jp-nav-horizontal > .jp-pane-stats,
-.jp-capture-root.jp-nav-horizontal > .jp-rail,
 .jp-capture-root.jp-nav-horizontal > .jp-side-panel {
   grid-row: 2;
 }
-/* No rail (wide tier, horizontal navigation): don't reserve its column. */
-.jp-capture-root.jp-layout-wide:not(.jp-has-rail) {
-  grid-template-columns: minmax(0, 1fr) var(--jp-side-width);
-}
-.jp-capture-root.jp-layout-wide:not(.jp-has-rail) > .jp-pane-capture,
-.jp-capture-root.jp-layout-wide:not(.jp-has-rail) > .jp-pane-stats {
-  grid-column: 1;
-}
-.jp-capture-root.jp-layout-wide:not(.jp-has-rail) > .jp-side-panel {
-  grid-column: 2;
-}
-.jp-side-snapshots,
-.jp-layout-wide .jp-planning-widgets {
+.jp-side-panel > .jp-rail,
+.jp-side-snapshots {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-/* Disabled planning features must not leave an empty card-sized gap. */
-.jp-layout-wide .jp-planning-widgets:not(:has(> :not([style*="display: none"]))) {
-  display: none;
-}
-.jp-layout-wide .jp-side-panel .jp-habit-bar,
-.jp-layout-wide .jp-side-panel .jp-today-todos {
+.jp-layout-wide .jp-side-panel .jp-habit-bar {
   margin: 0;
   padding: 15px 16px;
 }
-/* What needs doing today leads the column; the snapshots follow. */
-.jp-layout-wide .jp-side-panel .jp-today-todos {
-  order: -1;
-}
 
-/* ── Random-review page: notes only ───────────────────────────────────────
-   The dice page is for reading, so the composer and both planning cards fold
-   away and only the random day's entries remain. The view toggles the root
-   class (see syncReviewChrome); `!important` beats the cards' own show/hide
-   and the wide layout's flex wrapper, so both layouts behave the same. */
+/* Keep random review focused on the journal in both layouts. */
 .jp-capture-root.jp-review-reading .jp-capture-card,
-.jp-capture-root.jp-review-reading .jp-planning-widgets,
-.jp-capture-root.jp-review-reading .jp-timeline-habit-toggle,
-.jp-capture-root.jp-review-reading .jp-timeline-todo-toggle {
+.jp-capture-root.jp-review-reading .jp-habit-bar,
+.jp-capture-root.jp-review-reading .jp-timeline-habit-toggle {
   display: none !important;
 }
 
-/* ── Left rail ────────────────────────────────────────────────────────── */
+/* ── Right panel navigation and filters ────────────────────────────────── */
 
 /* Navigation: the compact tab bar, restacked as a vertical list. */
 .jp-rail .jp-tab-bar {
@@ -3180,35 +2686,21 @@ body.is-mobile .jp-tab-bar {
 }
 .jp-rail .jp-tab-btn.clickable-icon {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 9px;
   width: 100%;
   min-height: 36px;
-  padding: 0;
+  padding: 0 10px;
   border-radius: 8px;
   color: var(--text-muted);
-}
-.jp-rail .jp-tab-btn-label {
-  display: none;
 }
 .jp-rail .jp-tab-bar .jp-tab-btn.clickable-icon.is-active {
   background: color-mix(in srgb, var(--jp-tl-dot) 12%, transparent);
   color: var(--jp-tl-dot);
   box-shadow: none;
-}
-.jp-layout-full .jp-rail .jp-tab-btn.clickable-icon {
-  justify-content: flex-start;
-  gap: 9px;
-  padding: 0 10px;
-  font-size: var(--font-ui-small);
-}
-.jp-layout-full .jp-rail .jp-tab-btn-label {
-  display: inline;
-}
-.jp-layout-full .jp-rail .jp-tab-btn.clickable-icon.is-active {
   font-weight: 600;
 }
 
-/* Calendar and tags only fit once the rail is a real column. */
 .jp-rail-section {
   display: none;
 }
@@ -3220,14 +2712,13 @@ body.is-mobile .jp-tab-bar {
   align-items: center;
   gap: 2px;
   min-height: 24px;
-  margin: 18px 4px 6px 10px;
+  margin-bottom: 6px;
 }
 .jp-rail-title {
   flex: 1;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-faint);
+  color: var(--text-normal);
 }
 .jp-rail-nav.clickable-icon {
   width: 22px;
@@ -3260,8 +2751,7 @@ body.is-mobile .jp-tab-bar {
   display: grid;
   place-items: center;
   width: 100%;
-  height: auto;
-  aspect-ratio: 1;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 7px;
@@ -3376,55 +2866,25 @@ body.is-mobile .jp-tab-bar {
 
 /* ── Wide layout × card theme: one card per day ───────────────────────
    Separate cards read as a wall of boxes in a 700px column, so a day's
-   entries join into a single card with hairline dividers. Rows hidden by a
-   filter carry an inline `display: none`; the corner rules skip them. */
+   entries join into a single card with hairline dividers. */
 .jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry:not(.jp-timeline-entry--header) {
   margin: -1px 0 0;
-  padding: 11px 12px 12px 16px;
+  padding: 7px 12px;
   border-radius: 0;
 }
-.jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry:not(.jp-timeline-entry--header, [style*="display: none"]):not(.jp-timeline-entry:not(.jp-timeline-entry--header, [style*="display: none"]) ~ *) {
+.jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry--header + .jp-timeline-entry {
   margin-top: 0;
   border-top-left-radius: 12px;
   border-top-right-radius: 12px;
 }
-.jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry:not(.jp-timeline-entry--header, [style*="display: none"]):not(:has(~ .jp-timeline-entry:not([style*="display: none"]))) {
+.jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry:not(.jp-timeline-entry--header):last-child {
   border-bottom-left-radius: 12px;
   border-bottom-right-radius: 12px;
-}
-.jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry-head {
-  margin-bottom: 4px;
-  min-height: 26px;
 }
 .jp-layout-wide.jp-timeline-theme-card .jp-timeline-header-card {
   padding: 0 2px 2px;
   border-bottom: 0;
 }
-.jp-layout-wide.jp-timeline-theme-card .jp-timeline-day + .jp-timeline-day {
-  margin-top: 22px;
-}
-/* With the other actions faded out, a favorited heart would float mid-row. */
-.jp-layout-wide .jp-entry-actions .jp-fav-icon {
-  order: 1;
-}
-/* The task accent bar must not push a task's text out of line with memos. */
-.jp-layout-wide.jp-timeline-theme-card .jp-timeline-entry.jp-entry-task {
-  padding-inline-start: 14px;
-}
-/* Entry actions step back until the row is hovered or focused; a favorited
-   heart stays, since it is state rather than an action. */
-@media (hover: hover) {
-  .jp-layout-wide .jp-entry-actions .jp-entry-action {
-    opacity: 0;
-    transition: opacity 0.12s ease;
-  }
-  .jp-layout-wide .jp-timeline-entry:hover .jp-entry-action,
-  .jp-layout-wide .jp-timeline-entry:focus-within .jp-entry-action,
-  .jp-layout-wide .jp-entry-actions .jp-fav-icon.is-active {
-    opacity: 1;
-  }
-}
-
 /* Card links are text links; Obsidian's default button chrome is too heavy. */
 .jp-side-card .jp-side-card-more {
   display: inline-flex;
@@ -3728,35 +3188,9 @@ body.is-mobile .jp-tab-bar {
   width: 12px;
   height: 12px;
 }
-.jp-side-reroll {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 0;
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-.jp-side-reroll:hover {
-  color: var(--jp-tl-dot);
-  border-color: var(--jp-tl-dot);
-}
-.jp-side-reroll-icon {
-  display: inline-flex;
-}
-.jp-side-reroll-icon svg {
-  width: 13px;
-  height: 13px;
-}
 
 /* Daily activity in week and month views. */
-.jp-period-legend { display: flex; align-items: center; }
-.jp-period-legend { gap: 3px; font-size: 11px; font-weight: 400; color: var(--text-muted); }
+.jp-period-legend { display: flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 400; color: var(--text-muted); }
 .jp-period-legend .jp-month-tone { width: 8px; height: 8px; border-radius: 50%; }
 .jp-week-bars, .jp-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .jp-period-card .jp-period-day {
@@ -3809,18 +3243,18 @@ body.is-mobile .jp-tab-bar {
 .jp-period-card .is-future { opacity: 0.5; }
 
 /* The favorites page is a reading surface: no composer, stream toolbar or
-   planning cards above it. */
+   habit card above it. */
 .jp-capture-root.jp-mode-favorites .jp-capture-sticky,
-.jp-capture-root.jp-mode-favorites .jp-planning-home {
+.jp-capture-root.jp-mode-favorites .jp-habit-home {
   display: none;
 }
 .jp-capture-root.jp-mode-favorites .jp-timeline {
   margin-top: 0;
 }
 
-/* ── Favorites page: masonry of reading cards ────────────────────────────
-   Modelled on WeRead's favorites page. The board replaces the timeline in
-   `favorites` mode, so the timeline's spine is switched off around it. */
+/* ── Favorites page: masonry card board ──────────────────────────────────
+   The board replaces the timeline in `favorites` mode, so the timeline's
+   spine is switched off around it. */
 .jp-timeline.jp-timeline--board {
   padding-left: 0;
 }
@@ -4038,10 +3472,6 @@ body.is-mobile .jp-tab-bar {
 .jp-fav-card-body a.tag {
   font-family: var(--font-interface);
   font-size: 0.8em;
-}
-.jp-fav-card.is-done .jp-fav-card-body {
-  color: var(--text-muted);
-  text-decoration: line-through;
 }
 .jp-fav-card-foot {
   font-size: 11px;

@@ -14,7 +14,6 @@ import {
   Plugin,
   PluginSettingTab,
   Setting,
-  TFile,
   TFolder,
   TextComponent,
   WorkspaceItem,
@@ -50,14 +49,13 @@ import {
   appendToJournalSection,
   buildDecorations,
   buildEntryLine,
-  buildTaskLine,
   findSection,
   generateTimestamp,
   getTimestampRanges,
 } from './section';
 import { CAPTURE_VIEW_TYPE, HOME_VIEW_TYPE, JournalCaptureView, JournalHomeView } from './capture-view';
 import { MentionSuggest } from './mention-suggest';
-import { HABIT_ICON_CHOICES, makeHabit } from './habits';
+import { HABIT_ICON_CHOICES, buildHabitLine, makeHabit } from './habits';
 import { clearQuoteMemo } from './quotes';
 import { setLanguage, t } from './i18n';
 import { getTimestampFormats, getTimestampPattern, timestampToSeconds, validateTimestampFormat } from './time-format';
@@ -136,7 +134,7 @@ export default class JournalPartnerPlugin extends Plugin {
       }),
     );
 
-    // ── URL protocol handler (Path B: Action Button + Shortcuts) ──
+    // ── URL protocol handler (Shortcuts & external automation) ──
     // Registers obsidian://journal-partner so that an iOS Shortcut (or any
     // tool that can open URLs) can write to today's `## Journal` section
     // without opening the capture view or any other UI.
@@ -263,47 +261,27 @@ export default class JournalPartnerPlugin extends Plugin {
    *                 or the write fails.
    */
   async writeToTodayJournal(text: string, ts?: string, audio?: string, images?: string[]): Promise<boolean> {
-    if (!appHasDailyNotesPluginLoaded()) {
-      new Notice(t('notice.dailyNotesRequired'));
-      return false;
-    }
     const trimmed = text.trim();
     const audioPath = audio?.trim() ?? '';
     const imageList = (images ?? []).filter(Boolean);
     // Require at least one of text / audio / images — an entry with none is junk.
     if (trimmed.length === 0 && audioPath.length === 0 && imageList.length === 0) return false;
 
-    // Images append at the very END of the entry, inline after the text (a
-    // single space, so the markdown image renders right after the words rather
-    // than starting a new visual line / a separate continuation line).
-    const imagesText = imageList.join(' ');
-    const withImages = (body: string) => {
-      const parts = [body, imagesText].filter(Boolean);
-      return parts.join(' ');
-    };
-
+    const body = [trimmed, audioPath ? `![[${audioPath}]]` : '', ...imageList]
+      .filter(Boolean).join(' ').replace(/\r\n/g, '\n');
     const stamp = ts ?? generateTimestamp(this.settings.timestampFormat);
+    return this.appendTodayLine(buildEntryLine(body, stamp));
+  }
 
-    // Check if this is a task entry (starts with [ ] or [x])
-    const taskMatch = /^\[([ xX])\]\s+(.*)$/.exec(trimmed);
-    let line: string;
+  async writeHabitCheckIn(habit: HabitConfig): Promise<boolean> {
+    return this.appendTodayLine(buildHabitLine(habit, generateTimestamp(this.settings.timestampFormat)));
+  }
 
-    if (taskMatch) {
-      // Task format: extract checkbox state and content
-      const isCompleted = taskMatch[1].toLowerCase() === 'x';
-      const taskContent = taskMatch[2];
-      const body = audioPath.length > 0
-        ? `${taskContent}${taskContent.length > 0 ? ' ' : ''}![[${audioPath}]]`
-        : taskContent;
-      line = buildTaskLine(withImages(body).replace(/\r\n/g, '\n'), stamp, isCompleted);
-    } else {
-      // Regular memo entry
-      const body = audioPath.length > 0
-        ? `${trimmed}${trimmed.length > 0 ? ' ' : ''}![[${audioPath}]]`
-        : trimmed;
-      line = buildEntryLine(withImages(body).replace(/\r\n/g, '\n'), stamp);
+  private async appendTodayLine(line: string): Promise<boolean> {
+    if (!appHasDailyNotesPluginLoaded()) {
+      new Notice(t('notice.dailyNotesRequired'));
+      return false;
     }
-
     try {
       let file = getDailyNote(moment(), getAllDailyNotes());
       if (!file) {
@@ -638,29 +616,47 @@ export default class JournalPartnerPlugin extends Plugin {
 
   // ── CSS variables & settings plumbing ─────────────────────────────────────
 
-  applyCSSVariables() {
-    const root = document.documentElement;
+  applyCSSVariables(targetDoc?: Document) {
+    const docs = new Set<Document>();
+    if (targetDoc) {
+      docs.add(targetDoc);
+    } else {
+      docs.add(document);
+      for (const leaf of this.captureLeaves()) {
+        const doc = leaf.view.containerEl?.ownerDocument;
+        if (doc) docs.add(doc);
+      }
+    }
 
-    // Clear any legacy inline variables previously set on <html>; inline
-    // styles would otherwise override the theme-scoped rules below.
-    root.style.removeProperty('--jp-ts-color');
-    root.style.removeProperty('--jp-ts-bg');
-    root.style.removeProperty('--jp-ts-color-dark');
-    root.style.removeProperty('--jp-ts-bg-dark');
+    for (const doc of docs) {
+      const root = doc.documentElement;
+      if (!root) continue;
 
-    // Set the timestamp colors as CSS variables on <html>. Light values
-    // define the defaults; the `.theme-dark` mapping in styles.css remaps
-    // `--jp-ts-color` to `--jp-ts-color-dark` on <body>, which wins via
-    // DOM inheritance when the dark theme is active.
-    root.style.setProperty('--jp-ts-color', this.settings.timestampColor);
-    root.style.setProperty('--jp-ts-bg', this.settings.timestampBgColor);
-    root.style.setProperty('--jp-ts-color-dark', this.settings.timestampColorDark);
-    root.style.setProperty('--jp-ts-bg-dark', this.settings.timestampBgColorDark);
+      // Clear any legacy inline variables previously set on <html>; inline
+      // styles would otherwise override the theme-scoped rules below.
+      root.style.removeProperty('--jp-ts-color');
+      root.style.removeProperty('--jp-ts-bg');
+      root.style.removeProperty('--jp-ts-color-dark');
+      root.style.removeProperty('--jp-ts-bg-dark');
+
+      // Set the timestamp colors as CSS variables on <html>. Light values
+      // define the defaults; the `.theme-dark` mapping in styles.css remaps
+      // `--jp-ts-color` to `--jp-ts-color-dark` on <body>, which wins via
+      // DOM inheritance when the dark theme is active.
+      root.style.setProperty('--jp-ts-color', this.settings.timestampColor);
+      root.style.setProperty('--jp-ts-bg', this.settings.timestampBgColor);
+      root.style.setProperty('--jp-ts-color-dark', this.settings.timestampColorDark);
+      root.style.setProperty('--jp-ts-bg-dark', this.settings.timestampBgColorDark);
+    }
   }
 
   async loadSettings() {
     const loaded = (await this.loadData()) as Partial<JournalPartnerSettings> | null;
     this.settings = { ...DEFAULT_SETTINGS, ...loaded };
+    // Retire only the former TODO keys on the next normal settings save.
+    for (const key of ['todoEnabled', 'todoStartHeading', 'todoEndHeading', 'todoShowCompleted', 'todoIncludeTimelineTasks']) {
+      Reflect.deleteProperty(this.settings, key);
+    }
     try { validateTimestampFormat(this.settings.timestampFormat); }
     catch { this.settings.timestampFormat = DEFAULT_SETTINGS.timestampFormat; }
     this.settings.timestampFormatHistory = getTimestampFormats(this.settings);
@@ -731,7 +727,6 @@ export default class JournalPartnerPlugin extends Plugin {
     this.captureLeaves().forEach(leaf => {
       const view = leaf.view;
       if (view instanceof JournalCaptureView) {
-        view.refreshTodayTodosNow();
         view.refreshHabitBarNow();
         view.refreshQuoteButton();
         view.refreshLayoutNow();
@@ -1203,19 +1198,19 @@ class JournalPartnerSettingTab extends PluginSettingTab {
     });
 
     // Dismiss on outside click / Escape. Registered on the anchor's own
-    // document so it also works in a popout window.
-    const onDown = (evt: MouseEvent) => {
+    // document so it also works in a popout window or mobile sheet.
+    const onDown = (evt: PointerEvent) => {
       if (!popup.contains(evt.target as Node)) this.closeHabitIconPicker();
     };
     const onKey = (evt: KeyboardEvent) => {
       if (evt.key === 'Escape') this.closeHabitIconPicker();
     };
     this.habitIconPopupCleanup = () => {
-      doc.removeEventListener('mousedown', onDown);
+      doc.removeEventListener('pointerdown', onDown);
       doc.removeEventListener('keydown', onKey);
     };
     window.setTimeout(() => {
-      doc.addEventListener('mousedown', onDown);
+      doc.addEventListener('pointerdown', onDown);
       doc.addEventListener('keydown', onKey);
     }, 0);
   }
@@ -1391,6 +1386,7 @@ class JournalPartnerSettingTab extends PluginSettingTab {
 
   display() {
     const { containerEl } = this;
+    this.plugin.applyCSSVariables(containerEl.ownerDocument);
     // Capture synchronously as native toggle events may still be queued.
     containerEl.querySelectorAll<HTMLDetailsElement>('details[data-jp-settings-key]').forEach(details => {
       this.settingsDetailsOpen.set(details.dataset.jpSettingsKey, details.open);
@@ -1834,61 +1830,6 @@ class JournalPartnerSettingTab extends PluginSettingTab {
 
     if (this.plugin.settings.quoteEnabled) this.displayQuoteSettings(containerEl);
 
-    // ── Today's planning tasks ────────────────────────────────────────────
-    new Setting(containerEl).setName(t('settings.heading.todos')).setHeading();
-
-    new Setting(containerEl)
-      .setName(t('settings.todoEnabled'))
-      .setDesc(t('settings.todoEnabledDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.todoEnabled)
-        .onChange(async value => {
-          this.plugin.settings.todoEnabled = value;
-          await this.plugin.saveSettings();
-        }));
-
-    new Setting(containerEl)
-      .setName(t('settings.todoStartHeading'))
-      .setDesc(t('settings.todoStartHeadingDesc'))
-      .addText(text => text
-        .setPlaceholder('## Planning')
-        .setValue(this.plugin.settings.todoStartHeading)
-        .onChange(async value => {
-          this.plugin.settings.todoStartHeading = value.trim() || DEFAULT_SETTINGS.todoStartHeading;
-          await this.plugin.saveSettings();
-        }));
-
-    new Setting(containerEl)
-      .setName(t('settings.todoEndHeading'))
-      .setDesc(t('settings.todoEndHeadingDesc'))
-      .addText(text => text
-        .setPlaceholder('## Journal')
-        .setValue(this.plugin.settings.todoEndHeading)
-        .onChange(async value => {
-          this.plugin.settings.todoEndHeading = value.trim() || DEFAULT_SETTINGS.todoEndHeading;
-          await this.plugin.saveSettings();
-        }));
-
-    new Setting(containerEl)
-      .setName(t('settings.todoShowCompleted'))
-      .setDesc(t('settings.todoShowCompletedDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.todoShowCompleted)
-        .onChange(async value => {
-          this.plugin.settings.todoShowCompleted = value;
-          await this.plugin.saveSettings();
-        }));
-
-    new Setting(containerEl)
-      .setName(t('settings.todoIncludeTimelineTasks'))
-      .setDesc(t('settings.todoIncludeTimelineTasksDesc'))
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.todoIncludeTimelineTasks)
-        .onChange(async value => {
-          this.plugin.settings.todoIncludeTimelineTasks = value;
-          await this.plugin.saveSettings();
-        }));
-
     // ── Habit Check-in ────────────────────────────────────────────────────
     new Setting(containerEl).setName(t('settings.heading.habits')).setHeading();
 
@@ -2073,8 +2014,8 @@ class JournalPartnerSettingTab extends PluginSettingTab {
           .setCta()
           .onClick(() => {
             window.open(
-              'https://www.icloud.com/shortcuts/2b5bbc7c721a4010807c4ed337245360',
-              '_blank',
+              'https://github.com/zhutiancillm/journal-partner/blob/main/shortcuts/journal-partner-voice-capture.shortcut',
+              '_external',
             );
           }),
       );
