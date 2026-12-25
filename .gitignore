@@ -3,8 +3,6 @@ dev-vault/
 dist/
 main.js
 *.js.map
-.superpowers/
-.genius-config.yaml
 
 # Local development notes
 /AGENTS.md

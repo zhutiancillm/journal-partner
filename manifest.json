@@ -3,8 +3,8 @@
   "name": "Journal Partner",
   "version": "2.33.0",
   "minAppVersion": "1.7.2",
-  "description": "Highlight timestamps in your Journal section, capture quick notes, images, and audio from a sidebar, dictate with speech-to-text, revisit WeRead highlights, review your year with a heatmap, and track habits and tasks.",
-  "author": "hankzhao",
-  "authorUrl": "https://github.com/zhaohongxuan",
+  "description": "Highlight timestamps in your Journal section, capture notes, images, and audio in a timeline workspace, dictate with speech-to-text, track habits, revisit WeRead highlights, and review stats with heatmaps.",
+  "author": "zhutiancillm",
+  "authorUrl": "https://github.com/zhutiancillm",
   "isDesktopOnly": false
 }

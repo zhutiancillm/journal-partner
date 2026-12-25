@@ -1,8 +1,16 @@
 {
   "name": "journal-partner",
   "version": "2.33.0",
-  "description": "Obsidian plugin – Journal timestamp highlighter",
+  "description": "Obsidian plugin for timestamped journaling, quick-capture timeline, voice transcription, habits, favorites, and writing statistics",
   "main": "dist/main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhutiancillm/journal-partner.git"
+  },
+  "homepage": "https://github.com/zhutiancillm/journal-partner#readme",
+  "bugs": {
+    "url": "https://github.com/zhutiancillm/journal-partner/issues"
+  },
   "scripts": {
     "dev": "esbuild src/main.ts --bundle --external:obsidian --external:electron --external:@codemirror/* --external:@lezer/* --external:builtin-modules --format=cjs --target=es2018 --sourcemap=inline --log-level=info --watch --outfile=dist/main.js",
     "build": "tsc -noEmit -skipLibCheck && esbuild src/main.ts --bundle --external:obsidian --external:electron --external:@codemirror/* --external:@lezer/* --external:builtin-modules --format=cjs --target=es2018 --sourcemap --tree-shaking --outfile=dist/main.js",
@@ -13,10 +21,13 @@
   },
   "keywords": [
     "obsidian",
+    "obsidian-plugin",
     "journal",
-    "timestamp"
+    "daily-notes",
+    "timestamp",
+    "quick-capture"
   ],
-  "author": "hankzhao",
+  "author": "zhutiancillm",
   "license": "MIT",
   "devDependencies": {
     "@codemirror/state": "^6.4.1",
